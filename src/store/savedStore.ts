@@ -7,6 +7,7 @@ import { persist } from "zustand/middleware";
 interface SavedState {
   savedIds: string[];
   toggleSaved: (id: string) => void;
+  clearSaved: () => void;
   isSaved: (id: string) => boolean;
 }
 
@@ -21,6 +22,8 @@ export const useSavedStore = create<SavedState>()(
             ? state.savedIds.filter((item) => item !== id)
             : [...state.savedIds, id]
         })),
+
+      clearSaved: () => set({ savedIds: [] }),
 
       isSaved: (id) => get().savedIds.includes(id)
     }),

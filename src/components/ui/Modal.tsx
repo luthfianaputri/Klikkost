@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 interface ModalProps {
   open: boolean;
   title: string;
+  subtitle?: string;
   onClose: () => void;
   children: React.ReactNode;
   className?: string;
@@ -14,9 +15,10 @@ interface ModalProps {
 export default function Modal({
   open,
   title,
+  subtitle,
   onClose,
   children,
-  className = ""
+  className = "",
 }: ModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -38,7 +40,7 @@ export default function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-xs md:items-center md:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -47,22 +49,29 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className={`max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[24px] border border-[#285441] bg-[#0F3226] shadow-2xl ${className}`}
+        className={`max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-[#E2E8F0] bg-white text-[#0F172A] shadow-xl md:rounded-2xl ${className}`}
       >
-        <header className="flex items-center justify-between border-b border-white/10 p-5">
-          <h2 id="modal-title" className="text-xl font-bold">
-            {title}
-          </h2>
+        <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#E2E8F0] bg-white px-5 py-4 sm:px-6">
+          <div>
+            {subtitle && (
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#047857]">
+                {subtitle}
+              </p>
+            )}
+            <h2 id="modal-title" className="mt-0.5 text-lg font-bold text-[#0F172A] sm:text-xl">
+              {title}
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog"
-            className="rounded-full p-2 text-[#91A99D] hover:bg-white/10 hover:text-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#64748B] transition-colors hover:bg-slate-50 hover:text-[#0F172A]"
           >
             <X size={20} />
           </button>
         </header>
-        <div className="p-5">{children}</div>
+        <div className="p-5 sm:p-6">{children}</div>
       </section>
     </div>
   );

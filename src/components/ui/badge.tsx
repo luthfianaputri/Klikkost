@@ -1,24 +1,28 @@
+import type { ReactNode } from "react";
 
 interface BadgeProps {
-  children: React.ReactNode;
-  type?: "Putra" | "Putri" | "Campur" | "Verified" | "Default";
+  children: ReactNode;
+  variant?: "default" | "verified" | "regular" | "warning" | "gender" | "danger";
+  className?: string;
 }
+
+const variantStyles: Record<NonNullable<BadgeProps["variant"]>, string> = {
+  default: "border-slate-200 bg-slate-100 text-[#475569]",
+  verified: "border-emerald-200 bg-[#ECFDF5] text-[#047857]",
+  regular: "border-slate-200 bg-white text-[#475569]",
+  warning: "border-amber-200 bg-amber-50 text-[#D97706]",
+  gender: "border-slate-200 bg-white/95 text-[#0F172A]",
+  danger: "border-rose-200 bg-rose-50 text-rose-700",
+};
 
 export default function Badge({
   children,
-  type = "Default"
+  variant = "default",
+  className = "",
 }: BadgeProps) {
-  const styles = {
-    Putra: "bg-blue-500/15 text-blue-300",
-    Putri: "bg-pink-500/15 text-pink-300",
-    Campur: "bg-purple-500/15 text-purple-300",
-    Verified: "bg-[#4ADE9F]/15 text-[#4ADE9F]",
-    Default: "bg-white/10 text-gray-300"
-  };
-
   return (
     <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${styles[type]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${variantStyles[variant]} ${className}`}
     >
       {children}
     </span>

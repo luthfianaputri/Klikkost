@@ -202,6 +202,14 @@ model KostDistance {
 // 4. INSPEKSI FISIK TIM KLIKKOST
 // ==========================================
 
+enum InspectionCriterion {
+  KEBERSIHAN_SANITASI     // Kebersihan & Sanitasi
+  ALIRAN_AIR_KUALITAS     // Aliran Air & Kualitas
+  VENTILASI_KELEMBAPAN    // Ventilasi & Kelembapan
+  KECEPATAN_WIFI          // Kecepatan WiFi
+  VALIDASI_PEMILIK        // Validasi Pemilik/Pengelola
+}
+
 model Inspection {
   id          String             @id @default(cuid())
   kostId      String
@@ -221,13 +229,15 @@ model Inspection {
 model InspectionItem {
   id           String  @id @default(cuid())
   inspectionId String
-  criterion    String  // Contoh: "Kesesuaian foto dengan kondisi asli", "Aliran air lancar", "Keamanan pagar/CCTV"
+  criterion    InspectionCriterion
   isPassed     Boolean
-  note         String? // Catatan lapangan spesifik jika ada temuan
+  note         String? // Catatan lapangan spesifik: mis. "35 Mbps stabil", "Jernih & lancar", "Terverifikasi langsung"
+  detailValue  String? // Nilai detail untuk ditampilkan: mis. "35 Mbps (Teruji)", "Baik", "Lolos"
 
   inspection Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
 
   @@index([inspectionId])
+  @@unique([inspectionId, criterion])
 }
 
 // ==========================================

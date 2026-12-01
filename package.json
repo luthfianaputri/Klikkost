@@ -11,13 +11,17 @@
     "db:generate": "prisma7 generate",
     "db:validate": "prisma7 validate",
     "db:migrate": "prisma7 migrate dev",
-    "db:seed": "prisma7 db seed"
+    "db:seed": "prisma7 db seed",
+    "contract:emit": "prisma contract emit"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@prisma/orm-postgres": "^8.0.0-rc.25",
+    "dotenv": "^18.0.10",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.79.0",
+    "motion": "^14.14.0",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "react": "19.3.0",
@@ -26,6 +30,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@prisma/cli-engine": "^0.10.4",
+    "@prisma/prisma7": "^7.10.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/leaflet": "^1.9.22",
     "@types/node": "^20",
@@ -34,7 +40,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "@prisma/prisma7": "^7.10.1",
+    "prisma": "^8.0.0-rc.36",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"

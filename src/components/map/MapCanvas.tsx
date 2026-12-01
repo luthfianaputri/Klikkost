@@ -1,32 +1,38 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { Kost } from "@/types";
+import type { KostListing } from "@/types";
 
 interface MapCanvasProps {
-  kosts: Kost[];
+  kosts: KostListing[];
   selectedId?: string;
+  highlightedId?: string;
+  onSelect?: (id: string) => void;
   routeToSelected?: boolean;
 }
 
 const InteractiveMap = dynamic(() => import("./InteractiveMap"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full min-h-80 items-center justify-center bg-[#143D2F] text-sm text-[#91A99D]">
+    <div className="flex h-full min-h-80 items-center justify-center bg-[#F8FAFC] text-sm text-[#64748B]">
       Memuat peta...
     </div>
-  )
+  ),
 });
 
 export default function MapCanvas({
   kosts,
   selectedId,
-  routeToSelected = false
+  highlightedId,
+  onSelect,
+  routeToSelected = false,
 }: MapCanvasProps) {
   return (
     <InteractiveMap
       kosts={kosts}
       selectedId={selectedId}
+      highlightedId={highlightedId}
+      onSelect={onSelect}
       routeToSelected={routeToSelected}
     />
   );

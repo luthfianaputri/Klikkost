@@ -3,81 +3,91 @@
 import Link from "next/link";
 import { ArrowLeft, ExternalLink, MapPin } from "lucide-react";
 import MapCanvas from "@/components/map/MapCanvas";
-import type { Kost } from "@/types";
+import type { KostListing } from "@/types";
 import { formatRupiah } from "@/utils/formatRupiah";
 
 const campusCoordinates = "-7.0505,110.393";
 
-export default function RuteClient({ kost }: { kost: Kost | null }) {
+export default function RuteClient({ kost }: { kost: KostListing | null }) {
   if (!kost) {
     return (
-      <main className="min-h-screen bg-[#0A241B] p-8 text-center text-white">
-        <h1 className="text-2xl font-bold">Kost tidak ditemukan</h1>
-        <Link href="/" className="mt-5 inline-block text-[#4ADE9F]">
-          Kembali ke beranda
-        </Link>
+      <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#F8FAFC] p-6 text-center">
+        <div className="max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-8">
+          <h1 className="font-heading text-2xl font-bold text-[#0F172A]">
+            Kost tidak ditemukan
+          </h1>
+          <Link
+            href="/"
+            className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold text-white"
+          >
+            Kembali ke Beranda
+          </Link>
+        </div>
       </main>
     );
   }
 
-  const directionsUrl = `https://www.google.com/maps/dir/?api=1&origin=${campusCoordinates}&destination=${kost.lat},${kost.lng}&travelmode=walking`;
+  const directionsUrl = `https://www.google.com/maps/dir/?api=1&origin=${campusCoordinates}&destination=${kost.coordinates.lat},${kost.coordinates.lng}&travelmode=walking`;
 
   return (
-    <main className="min-h-screen bg-[#0A241B] px-5 py-8 text-white md:px-8">
+    <main className="min-h-[100dvh] bg-[#F8FAFC] px-4 py-8 text-[#475569] sm:px-6">
       <div className="mx-auto max-w-6xl">
         <Link
-          href={`/kost/${kost.id}`}
-          className="inline-flex items-center gap-2 text-sm text-[#91A99D] hover:text-white"
+          href={`/kost/${kost.slug}`}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-[#475569] hover:bg-white hover:text-[#0F172A]"
         >
           <ArrowLeft size={17} /> Kembali ke detail kost
         </Link>
 
-        <div className="mb-6 mt-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="mb-6 mt-4 flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:flex-row sm:items-end sm:p-6">
           <div>
-            <p className="text-sm font-bold uppercase tracking-wide text-[#4ADE9F]">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#047857]">
               Rute dari Universitas Negeri Semarang
             </p>
-            <h1 className="mt-2 text-3xl font-extrabold">{kost.nama}</h1>
-            <p className="mt-2 text-sm text-[#91A99D]">
-              <MapPin size={15} className="mr-1 inline text-[#4ADE9F]" />
-              {kost.alamat}
+            <h1 className="mt-1 font-heading text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
+              {kost.name}
+            </h1>
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-[#475569]">
+              <MapPin size={15} className="shrink-0 text-[#047857]" />
+              {kost.address}
             </p>
           </div>
           <div className="sm:text-right">
-            <p className="text-sm text-[#91A99D]">Jarak menurut data kost</p>
-            <p className="mt-1 text-xl font-bold text-[#4ADE9F]">
-              {kost.jarakKampusM === null
-                ? "Belum dicantumkan"
-                : `${kost.jarakKampusM} m`}
+            <p className="text-xs font-medium text-[#64748B]">
+              Jarak ke Gerbang Utama UNNES
+            </p>
+            <p className="mt-1 font-heading text-2xl font-extrabold tabular-nums text-[#047857]">
+              {kost.distanceMeters} m
             </p>
           </div>
         </div>
 
-        <div className="h-[58vh] min-h-[380px] overflow-hidden rounded-[24px] border border-[#285441]">
+        <div className="h-[55vh] min-h-[360px] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
           <MapCanvas kosts={[kost]} selectedId={kost.id} routeToSelected />
         </div>
 
-        <div className="mt-5 flex flex-col items-start justify-between gap-4 rounded-[20px] border border-[#285441] bg-[#0F3226] p-5 sm:flex-row sm:items-center">
+        <div className="mt-5 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:flex-row sm:items-center">
           <div>
-            <p className="font-bold">Rute perkiraan pada peta</p>
-            <p className="mt-1 text-sm text-[#91A99D]">
-              Buka Google Maps untuk melihat petunjuk jalan dan kondisi rute
-              terkini.
+            <p className="font-heading font-bold text-[#0F172A]">
+              Rute perkiraan pada peta
+            </p>
+            <p className="mt-1 text-sm text-[#475569]">
+              Buka Google Maps untuk melihat petunjuk jalan kaki atau motor secara akurat.
             </p>
           </div>
           <a
             href={directionsUrl}
             target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-full bg-[#4ADE9F] px-5 py-3 text-sm font-bold text-[#0A241B] transition hover:bg-[#86EFAC]"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-[#047857] px-5 text-sm font-bold text-white transition-colors hover:bg-[#065F46]"
           >
             <ExternalLink size={16} />
-            Buka petunjuk jalan
+            Buka di Google Maps
           </a>
         </div>
-        <p className="mt-3 text-xs text-[#91A99D]">
-          Harga kost: {formatRupiah(kost.harga)}/bln. Garis pada peta hanya
-          menunjukkan arah perkiraan, bukan navigasi jalan.
+
+        <p className="mt-3 text-xs tabular-nums text-[#64748B]">
+          Harga sewa: {formatRupiah(kost.pricing.monthlyRent)}/bln. Garis putus-putus pada peta hanya menunjukkan jarak udara/perkiraan.
         </p>
       </div>
     </main>

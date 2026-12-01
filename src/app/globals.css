@@ -1,16 +1,19 @@
-
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");
 @import "tailwindcss";
 
 :root {
-  --background: #0A241B;
-  --surface: #0F3226;
-  --surface-light: #143D2F;
-  --mint: #4ADE9F;
-  --muted: #91A99D;
-  --border: #285441;
-  --foreground: #F0F7F2;
+  --background: #F8FAFC;
+  --surface: #FFFFFF;
+  --border: #E2E8F0;
+  --foreground: #0F172A;
+  --body: #475569;
+  --muted: #64748B;
+  --verified: #047857;
+  --verified-soft: #ECFDF5;
+  --warning: #D97706;
+  --warning-soft: #FFFBEB;
+  --wa: #16A34A;
+  --wa-hover: #15803D;
 }
 
 * {
@@ -23,18 +26,38 @@ html {
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--background);
-  color: var(--foreground);
-  font-family: "Plus Jakarta Sans", sans-serif;
+  color: var(--body);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-heading {
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 
-button {
+button,
+a,
+select {
   cursor: pointer;
 }
 
@@ -44,24 +67,79 @@ a {
 }
 
 ::selection {
-  background: var(--mint);
-  color: var(--background);
+  background: #A7F3D0;
+  color: #0F172A;
 }
 
 :focus-visible {
-  outline: 2px solid var(--mint);
-  outline-offset: 3px;
+  outline: 2px solid #047857;
+  outline-offset: 2px;
 }
 
 ::-webkit-scrollbar {
   width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--background);
+  background: #F8FAFC;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: #CBD5E1;
   border-radius: 10px;
+}
+
+.price-marker-wrapper {
+  background: transparent;
+  border: 0;
+}
+
+.price-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #E2E8F0;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  color: #0F172A;
+  padding: 6px 10px;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 10%);
+  font: 700 11px/1 "Plus Jakarta Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.price-marker-verified {
+  border-color: #A7F3D0;
+  background: #ECFDF5;
+  color: #047857;
+}
+
+.price-marker-active {
+  border-color: #0F172A;
+  background: #0F172A;
+  color: #FFFFFF;
+  transform: translateY(-2px);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  border-radius: 16px;
+}
+
+.leaflet-popup-content {
+  margin: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

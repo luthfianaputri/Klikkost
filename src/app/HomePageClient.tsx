@@ -1,306 +1,391 @@
-
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
   Search,
-  MapPin,
+  ShieldCheck,
   SlidersHorizontal,
-  ArrowRight
+  Store,
 } from "lucide-react";
-
 import Header from "@/components/layout/header";
-import Button from "@/components/ui/button";
 import KostCard from "@/components/kost/KostCard";
 import FilterModal from "@/components/kost/FilterModal";
-
-import type { Kost } from "@/types";
+import { CompareBar } from "@/components/kost/CompareDrawer";
+import { PartnershipBanner } from "@/components/kost/PartnershipSection";
+import type { KostListing } from "@/types";
 import { useFilterStore } from "@/store/filterStore";
+import { sortKostListings } from "@/utils/kostHelpers";
 
-export default function HomePageClient({ kostData }: { kostData: Kost[] }) {
+const quickCategories = [
+  "Semua",
+  "KlikKost Verified",
+  "Dekat FMIPA",
+  "Dekat FT",
+  "<500m Kampus",
+  "Biaya All-In",
+  "Kamar Tersedia",
+  "Rating 4.8+",
+];
+
+export default function HomePageClient({
+  kostData,
+}: {
+  kostData: KostListing[];
+}) {
   const [filterOpen, setFilterOpen] = useState(false);
-  const router = useRouter();
-
   const {
     search,
     setSearch,
     quick,
     setQuick,
     tipe,
+    setSingleTipe,
     fasilitas,
+    fakultas,
     minHarga,
     maxHarga,
+    setMinHarga,
+    setMaxHarga,
     verified,
-    sort
+    onlyAvailable,
+    sort,
+    setSort,
+    reset,
   } = useFilterStore();
 
-  const categories = [
-    "Semua",
-    "Dekat FMIPA",
-    "<500m Kampus",
-    "Verified Kost"
-  ];
-
   const filteredKost = useMemo(() => {
+    const keyword = search.toLowerCase().trim();
     const result = kostData.filter((kost) => {
-      const keyword = search.toLowerCase();
-
       const matchesSearch =
-        kost.nama.toLowerCase().includes(keyword) ||
-        kost.alamat.toLowerCase().includes(keyword) ||
-        kost.fasilitasKamar.some((f) =>
-          f.toLowerCase().includes(keyword)
-        ) ||
-        kost.fasilitasUmum.some((f) =>
-          f.toLowerCase().includes(keyword)
-        );
+        !keyword ||
+        kost.name.toLowerCase().includes(keyword) ||
+        kost.address.toLowerCase().includes(keyword) ||
+        kost.area.toLowerCase().includes(keyword) ||
+        kost.nearestFaculties.some((fac) => fac.toLowerCase().includes(keyword)) ||
+        kost.roomFacilities.some((fac) => fac.toLowerCase().includes(keyword)) ||
+        kost.sharedFacilities.some((fac) => fac.toLowerCase().includes(keyword));
 
-      const matchesTipe =
-        tipe.length === 0 || tipe.includes(kost.tipe);
+      const matchesTipe = tipe.length === 0 || tipe.includes(kost.genderType);
 
-      const matchesFasilitas = fasilitas.every(
-        (f) =>
-          kost.fasilitasKamar.includes(f) ||
-          kost.fasilitasUmum.includes(f)
+      const matchesFakultas =
+        fakultas === "Semua" || kost.nearestFaculties.includes(fakultas);
+
+      const allFacilities = [...kost.roomFacilities, ...kost.sharedFacilities];
+      const matchesFasilitas = fasilitas.every((facility) =>
+        allFacilities.includes(facility)
       );
 
       const matchesHarga =
-        kost.harga >= minHarga &&
-        kost.harga <= maxHarga;
+        kost.pricing.monthlyRent >= minHarga &&
+        kost.pricing.monthlyRent <= maxHarga;
 
-      const matchesVerified =
-        verified === "Semua" ||
-        (verified === "Verified" && kost.verified) ||
-        (verified === "Belum Verified" && !kost.verified);
+      const matchesTier =
+        verified === "Semua" || kost.verificationTier === verified;
+
+      const matchesAvail = !onlyAvailable || kost.availableRooms > 0;
 
       const matchesQuick =
         quick === "Semua" ||
+        (quick === "KlikKost Verified" &&
+          kost.verificationTier === "VERIFIED") ||
         (quick === "Dekat FMIPA" &&
-          kost.jarakKampusM !== null &&
-          kost.jarakKampusM < 1000) ||
-        (quick === "<500m Kampus" &&
-          kost.jarakKampusM !== null &&
-          kost.jarakKampusM < 500) ||
-        (quick === "Verified Kost" && kost.verified);
+          (kost.nearestFaculties.includes("FMIPA") ||
+            kost.distanceMeters < 600)) ||
+        (quick === "Dekat FT" && kost.nearestFaculties.includes("FT")) ||
+        (quick === "<500m Kampus" && kost.distanceMeters < 500) ||
+        (quick === "Biaya All-In" && kost.pricing.isAllIn) ||
+        (quick === "Kamar Tersedia" && kost.availableRooms > 0) ||
+        (quick === "Rating 4.8+" && (kost.rating ?? 0) >= 4.8);
 
       return (
         matchesSearch &&
         matchesTipe &&
+        matchesFakultas &&
         matchesFasilitas &&
         matchesHarga &&
-        matchesVerified &&
+        matchesTier &&
+        matchesAvail &&
         matchesQuick
       );
     });
 
-    if (sort === "Harga Terendah") {
-      result.sort((a, b) => a.harga - b.harga);
-    }
-
-    if (sort === "Harga Tertinggi") {
-      result.sort((a, b) => b.harga - a.harga);
-    }
-
-    if (sort === "Jarak Terdekat") {
-      result.sort((a, b) => {
-        if (a.jarakKampusM === null) return b.jarakKampusM === null ? 0 : 1;
-        if (b.jarakKampusM === null) return -1;
-        return a.jarakKampusM - b.jarakKampusM;
-      });
-    }
-
-    return result;
+    return sortKostListings(result, sort);
   }, [
+    kostData,
     search,
     tipe,
+    fakultas,
     fasilitas,
     minHarga,
     maxHarga,
     verified,
+    onlyAvailable,
     quick,
     sort,
-    kostData
   ]);
 
-  return (
-    <main className="min-h-screen bg-[#0A241B] pb-28 text-white">
+  const verifiedListings = useMemo(
+    () => filteredKost.filter((k) => k.verificationTier === "VERIFIED"),
+    [filteredKost]
+  );
+  const regularListings = useMemo(
+    () => filteredKost.filter((k) => k.verificationTier === "REGULAR"),
+    [filteredKost]
+  );
 
+  return (
+    <main className="min-h-[100dvh] bg-[#F8FAFC] pb-32 md:pb-14">
       <Header />
 
-      <div className="mx-auto max-w-7xl px-6">
-
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
         {/* HERO */}
-        <section className="grid items-center gap-12 py-16 lg:grid-cols-2">
-
-          <div>
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-[#4ADE9F]/10 px-4 py-2 text-xs font-bold text-[#4ADE9F]">
-              <MapPin size={14} />
-              AREA UNIVERSITAS NEGERI SEMARANG
-            </div>
-
-            <h1 className="text-4xl font-extrabold leading-tight md:text-6xl">
-              Cari kost
-              <span className="text-[#4ADE9F]">
-                {" "}tervalidasi{" "}
-              </span>
-              di sekitar UNNES!
-            </h1>
-
-            <p className="mt-6 max-w-lg leading-relaxed text-[#91A99D]">
-              Temukan hunian nyaman dan terpercaya.
-              Semua kost telah melalui inspeksi fisik
-              oleh tim KlikKost.
-            </p>
-
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button
-                onClick={() =>
-                  document.getElementById("daftar-kost")?.scrollIntoView({
-                    behavior: "smooth"
-                  })
-                }
-              >
-                Jelajahi Kost
-                <ArrowRight className="ml-2 inline" size={16} />
-              </Button>
-
-              <Button
-                variant="outline"
-                onClick={() => router.push("/peta")}
-              >
-                <MapPin size={16} className="mr-2 inline" />
-                Lihat Peta
-              </Button>
-            </div>
-          </div>
-
-          <div className="flex min-h-72 flex-col justify-between rounded-[24px] border border-[#285441] bg-[#0F3226] p-6">
-            <div>
-              <span className="text-xs font-bold text-[#4ADE9F]">
-                ✦ KOST PILIHAN KLIKKOST
-              </span>
-
-              <h2 className="mt-4 text-3xl font-bold">
-                Cari hunian yang tepat untuk perjalanan kuliahmu.
-              </h2>
-
-              <p className="mt-4 text-sm leading-relaxed text-[#91A99D]">
-                Setiap kost pilihan telah diperiksa
-                untuk membantu kamu mencari hunian
-                dengan lebih tenang.
-              </p>
-            </div>
-
-            <div className="mt-8 flex items-center justify-between rounded-xl bg-[#143D2F] p-4">
-              <span className="text-sm text-[#91A99D]">
-                Mulai dari
-              </span>
-
-              <span className="font-bold text-[#4ADE9F]">
-                Rp 500.000/bln
-              </span>
-            </div>
-          </div>
-
-        </section>
-
-        {/* SEARCH */}
-        <section>
-          <div className="flex flex-col gap-3 md:flex-row">
-
-            <div className="flex flex-1 items-center gap-3 rounded-full border border-[#285441] bg-[#0F3226] px-5 py-4">
-              <Search size={20} className="text-[#91A99D]" />
-
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                type="search"
-                placeholder="Cari nama kost, gang, atau fasilitas..."
-                className="w-full bg-transparent text-sm text-white outline-none placeholder:text-[#91A99D]"
-              />
-
-            </div>
-
-            <Button
-              variant="secondary"
-              onClick={() => setFilterOpen(true)}
-            >
-              <SlidersHorizontal size={18} className="mr-2 inline" />
-              Filter
-            </Button>
-
-          </div>
-        </section>
-
-        {/* QUICK FILTER */}
-        <section className="mt-6 flex gap-3 overflow-x-auto pb-3">
-          {categories.map((category) => (
-            <button
-              key={category}
-              onClick={() => setQuick(category)}
-              className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold transition ${
-                quick === category
-                  ? "border-[#4ADE9F] bg-[#4ADE9F] text-[#0A241B]"
-                  : "border-[#285441] bg-[#0F3226] text-[#91A99D] hover:border-[#4ADE9F]"
-              }`}
-            >
-              {category}
-            </button>
-          ))}
-        </section>
-
-        {/* KOST LIST */}
-        <section id="daftar-kost" className="mt-12">
-
-          <div className="mb-7 flex items-end justify-between">
-            <div>
-              <h2 className="text-2xl font-bold">
-                Kost terbaik
-              </h2>
-
-              <p className="mt-2 text-sm text-[#91A99D]">
-                Pilihan kost di sekitar UNNES
-              </p>
-            </div>
-
-            <span className="text-sm text-[#4ADE9F]">
-              {filteredKost.length} kost ditemukan
+        <section className="pb-6 pt-8 sm:pb-8 sm:pt-10">
+          <div className="max-w-3xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F172A]">
+              <span className="h-2 w-2 rounded-full bg-[#047857]" />
+              Direktori Kost Hyper-Local UNNES · Sekaran, Banaran & Patemon
             </span>
+            <h1 className="mt-4 font-heading text-3xl font-extrabold leading-tight text-[#0F172A] sm:text-5xl">
+              Cari kost sekitar UNNES dengan info jelas & transparan
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#475569] sm:text-base">
+              Tanpa perlu unduh aplikasi atau login. Bandingkan{" "}
+              <strong className="font-semibold text-[#0F172A]">
+                Listing Reguler
+              </strong>{" "}
+              langsung dari pemilik dan kost{" "}
+              <strong className="font-semibold text-[#047857]">
+                KlikKost Verified
+              </strong>{" "}
+              yang sudah diaudit fisik 4 pilar oleh tim kami.
+            </p>
           </div>
 
-          {filteredKost.length > 0 ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredKost.map((kost) => (
-                <KostCard key={kost.id} kost={kost} />
-              ))}
+          {/* TRANSPARENCY TIER LEGEND */}
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:max-w-3xl">
+            <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-[#ECFDF5]/80 p-3.5">
+              <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[#047857]" />
+              <div>
+                <p className="text-xs font-bold text-[#047857]">
+                  KlikKost Verified · Prioritas Urutan Atas
+                </p>
+                <p className="mt-0.5 text-xs leading-5 text-[#475569]">
+                  Dicek fisik langsung: sanitasi, speedtest WiFi, aliran air, legalitas pengelola, & foto tanpa wide-angle.
+                </p>
+              </div>
             </div>
-          ) : (
-            <div className="rounded-[24px] border border-[#285441] bg-[#0F3226] px-6 py-16 text-center">
-              <Search size={35} className="mx-auto text-[#91A99D]" />
+            <div className="flex items-start gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-3.5">
+              <Store size={18} className="mt-0.5 shrink-0 text-[#475569]" />
+              <div>
+                <p className="text-xs font-bold text-[#0F172A]">
+                  Listing Reguler · Info Pemilik Kost
+                </p>
+                <p className="mt-0.5 text-xs leading-5 text-[#475569]">
+                  Info harga, fasilitas & foto diinput pemilik kost tanpa inspeksi fisik tim KlikKost.
+                </p>
+              </div>
+            </div>
+          </div>
 
-              <h3 className="mt-4 text-xl font-bold">
-                Kost tidak ditemukan
-              </h3>
+          {/* SEARCH BAR */}
+          <div className="mt-6 rounded-2xl border border-[#E2E8F0] bg-white p-2">
+            <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_150px_185px_140px]">
+              <label className="flex min-h-12 items-center gap-3 rounded-xl px-3 focus-within:ring-2 focus-within:ring-[#047857]">
+                <Search size={18} className="shrink-0 text-[#64748B]" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  type="search"
+                  placeholder="Cari nama kost, gang, fakultas (FMIPA, FT)..."
+                  aria-label="Cari nama kost, gang, atau fakultas"
+                  className="w-full bg-transparent text-sm text-[#0F172A] outline-none placeholder:text-[#64748B]"
+                />
+              </label>
 
-              <p className="mt-2 text-sm text-[#91A99D]">
-                Coba ubah kata pencarian atau filter.
-              </p>
+              <label className="flex min-h-12 items-center border-t border-[#E2E8F0] px-3 md:border-l md:border-t-0">
+                <span className="sr-only">Tipe kost</span>
+                <select
+                  value={tipe[0] ?? "Semua"}
+                  onChange={(e) => setSingleTipe(e.target.value)}
+                  className="w-full bg-transparent text-sm font-medium text-[#0F172A] outline-none"
+                >
+                  <option value="Semua">Semua tipe</option>
+                  <option value="Putra">Putra</option>
+                  <option value="Putri">Putri</option>
+                  <option value="Campur">Campur</option>
+                </select>
+              </label>
+
+              <label className="flex min-h-12 items-center border-t border-[#E2E8F0] px-3 md:border-l md:border-t-0">
+                <span className="sr-only">Rentang harga</span>
+                <select
+                  value={
+                    maxHarga === 550000
+                      ? "550000"
+                      : maxHarga === 750000
+                      ? "750000"
+                      : maxHarga === 1000000
+                      ? "1000000"
+                      : "2000000"
+                  }
+                  onChange={(e) => {
+                    setMinHarga(0);
+                    setMaxHarga(Number(e.target.value));
+                  }}
+                  className="w-full bg-transparent text-sm font-medium tabular-nums text-[#0F172A] outline-none"
+                >
+                  <option value="2000000">Semua harga</option>
+                  <option value="550000">≤ Rp 550 ribu</option>
+                  <option value="750000">≤ Rp 750 ribu</option>
+                  <option value="1000000">≤ Rp 1 juta</option>
+                </select>
+              </label>
 
               <button
-                onClick={() => {
-                  setSearch("");
-                  setQuick("Semua");
-                }}
-                className="mt-5 font-bold text-[#4ADE9F]"
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById("daftar-kost")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 text-sm font-bold text-white transition-colors hover:bg-[#065F46]"
               >
-                Hapus pencarian
+                Cari Kost
+                <ArrowRight size={16} />
               </button>
             </div>
-          )}
+          </div>
 
+          {/* QUICK CHIPS */}
+          <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-1">
+            {quickCategories.map((category) => (
+              <button
+                key={category}
+                type="button"
+                aria-pressed={quick === category}
+                onClick={() => setQuick(category)}
+                className={`min-h-11 shrink-0 rounded-full border px-4 text-xs font-semibold transition-colors sm:text-sm ${
+                  quick === category
+                    ? "border-[#047857] bg-[#047857] text-white"
+                    : "border-[#E2E8F0] bg-white text-[#475569] hover:border-slate-300 hover:text-[#0F172A]"
+                }`}
+              >
+                {category}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => setFilterOpen(true)}
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#047857] hover:text-[#047857] sm:text-sm"
+            >
+              <SlidersHorizontal size={15} />
+              Filter Lengkap
+            </button>
+          </div>
         </section>
 
+        {/* CATALOG */}
+        <section id="daftar-kost" className="scroll-mt-20 pb-12 pt-2">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+            <div>
+              <h2 className="font-heading text-2xl font-bold text-[#0F172A]">
+                Katalog Kost Sekitar UNNES
+              </h2>
+              <p className="mt-1 text-xs tabular-nums text-[#64748B] sm:text-sm">
+                Menampilkan {filteredKost.length} kost ({verifiedListings.length}{" "}
+                KlikKost Verified · {regularListings.length} Listing Reguler)
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <label htmlFor="catalog-sort" className="text-xs font-medium text-[#64748B]">
+                Urutkan:
+              </label>
+              <select
+                id="catalog-sort"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="min-h-11 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#0F172A] outline-none focus:border-[#047857] sm:text-sm"
+              >
+                <option value="Prioritas Verified">Prioritas Verified</option>
+                <option value="Harga Terendah">Harga Terendah</option>
+                <option value="Harga Tertinggi">Harga Tertinggi</option>
+                <option value="Jarak Terdekat">Jarak Terdekat</option>
+                <option value="Rating Tertinggi">Rating Tertinggi</option>
+              </select>
+            </div>
+          </div>
+
+          {filteredKost.length === 0 ? (
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white px-6 py-14 text-center">
+              <Search size={30} className="mx-auto text-[#64748B]" />
+              <h3 className="mt-4 font-heading text-lg font-bold text-[#0F172A]">
+                Kost tidak ditemukan
+              </h3>
+              <p className="mt-1.5 text-sm text-[#475569]">
+                Coba ubah kata kunci pencarian atau reset filter pilihanmu.
+              </p>
+              <button
+                type="button"
+                onClick={reset}
+                className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#ECFDF5] px-5 text-sm font-semibold text-[#047857] hover:bg-emerald-100"
+              >
+                Reset Semua Filter
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-10">
+              {verifiedListings.length > 0 && (
+                <div>
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-[#ECFDF5] px-3 py-1 text-xs font-bold text-[#047857]">
+                        <ShieldCheck size={14} />
+                        KlikKost Verified ({verifiedListings.length})
+                      </span>
+                      <span className="text-xs text-[#64748B]">
+                        Diprioritaskan di urutan atas · Lulus inspeksi fisik 4 pilar
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    {verifiedListings.map((kost) => (
+                      <KostCard key={kost.id} kost={kost} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {regularListings.length > 0 && (
+                <div>
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-xs font-bold text-[#0F172A]">
+                        <Store size={14} className="text-[#475569]" />
+                        Listing Reguler ({regularListings.length})
+                      </span>
+                      <span className="text-xs text-[#64748B]">
+                        Data langsung dari pemilik · Pastikan cek fisik saat survei
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    {regularListings.map((kost) => (
+                      <KostCard key={kost.id} kost={kost} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* TRANSPARENT OWNER PARTNERSHIP BANNER */}
+        <section className="pb-6">
+          <PartnershipBanner variant="full" />
+        </section>
       </div>
 
       <FilterModal
@@ -309,6 +394,7 @@ export default function HomePageClient({ kostData }: { kostData: Kost[] }) {
         resultCount={filteredKost.length}
       />
 
+      <CompareBar kostData={kostData} />
     </main>
   );
 }

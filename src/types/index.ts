@@ -1,33 +1,81 @@
+export type KostGenderType = "Putra" | "Putri" | "Campur";
 
-export type KostType = "Putra" | "Putri" | "Campur";
+export type VerificationTier = "VERIFIED" | "REGULAR";
 
-export interface Kost {
+export interface KostPhoto {
+  url: string;
+  caption: string;
+  isUnfilteredStandard?: boolean;
+}
+
+export interface KostInspectionReport {
+  sanitation: {
+    status: "Lolos" | "Catatan";
+    summary: string;
+    humidity: string;
+    ventilation: string;
+  };
+  utilities: {
+    wifiSpeedMbps: number;
+    waterQuality: string;
+    waterFlow: string;
+  };
+  hostValidation: {
+    verifiedOwnerName: string;
+    role: "Pemilik" | "Penjaga Resmi";
+    antiFraudVerified: boolean;
+  };
+  documentation: {
+    noWideAngleLens: boolean;
+    hasVideoWalkthrough: boolean;
+  };
+}
+
+export interface KostPricing {
+  monthlyRent: number;
+  isAllIn: boolean;
+  electricity: "Termasuk sewa" | "Token terpisah" | "Belum dicantumkan";
+  water: "Termasuk sewa" | "Iuran bulanan" | "Belum dicantumkan";
+  wifi: "Termasuk sewa" | "Tidak tersedia" | "Terpisah";
+  deposit: number | null; // null = "Tanpa deposit" atau "Konfirmasi pemilik"
+  hasHiddenFees: boolean;
+}
+
+export interface KostListing {
   id: string;
-  nama: string;
-  tipe: KostType;
-  harga: number;
-  jarakKampusM: number | null;
-  lat: number;
-  lng: number;
-  verified: boolean;
-  fotos: string[];
-  fasilitasKamar: string[];
-  fasilitasUmum: string[];
-  rincianBiaya: {
-    sewa: number;
-    listrik: number | null;
-    air: number | null;
-    deposit: number | null;
-  };
-  inspeksi: {
-    skor: number | null;
-    tanggal: string | null;
-    catatan: string;
-  };
-  tersedia: boolean;
-  whatsapp: string;
-  alamat: string;
-  deskripsi: string;
+  slug: string;
+  name: string;
+  genderType: KostGenderType;
+  address: string;
+  area: string;
+  distanceMeters: number;
+  nearestFaculties: string[];
+  coordinates: { lat: number; lng: number };
+  availableRooms: number; // 0 = Penuh
+  roomSize: string;
+  rating?: number;
+  reviewCount?: number;
+  isNew?: boolean;
+  updatedAtLabel: string;
+  description?: string;
+  updatedAt?: string;
+
+  // Tiering & Verifikasi (Kunci Model Bisnis)
+  verificationTier: VerificationTier;
+  verifiedAt?: string;
+  videoWalkthroughUrl?: string;
+  photos: KostPhoto[];
+
+  // Laporan 4 Pilar (WAJIB null jika verificationTier === 'REGULAR')
+  inspectionReport: KostInspectionReport | null;
+
+  // Rincian Biaya Transparan (Sinkron antara Card & Detail)
+  pricing: KostPricing;
+
+  roomFacilities: string[];
+  sharedFacilities: string[];
+  rules: string[];
+  ownerWhatsapp: string;
 }
 
 export type ContactStatus =

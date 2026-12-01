@@ -1,366 +1,572 @@
+import type { KostListing } from "@/types";
 
-import { Kost } from "@/types";
-
-export const kostData: Kost[] = [
+export const kostData: KostListing[] = [
   {
     id: "kost-001",
-    nama: "Kost Green Residence",
-    tipe: "Putra",
-    harga: 750000,
-    jarakKampusM: 420,
-    lat: -7.0517,
-    lng: 110.3922,
-    verified: true,
-    fotos: [
-      "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=900",
-      "https://images.unsplash.com/photo-1615874959474-d609969a20ed?w=900"
+    slug: "kost-green-residence",
+    name: "Kost Green Residence",
+    genderType: "Putra",
+    address: "Gang Cempaka No. 14, Sekaran",
+    area: "Sekaran",
+    distanceMeters: 420,
+    nearestFaculties: ["FMIPA", "FISIP", "FT"],
+    coordinates: { lat: -7.0517, lng: 110.3922 },
+    availableRooms: 2,
+    roomSize: "3 x 4 m",
+    rating: 4.9,
+    reviewCount: 18,
+    updatedAtLabel: "Diperbarui kemarin",
+    updatedAt: "2026-11-30",
+    description:
+      "Kost putra dengan lingkungan tenang di Gang Cempaka, berjarak jalan kaki ke Gerbang Utama dan FMIPA UNNES. Sirkulasi kamar menghadap taman dalam.",
+    verificationTier: "VERIFIED",
+    verifiedAt: "2026-11-20",
+    videoWalkthroughUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+    photos: [
+      {
+        url: "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=900",
+        caption: "Kamar tidur sudut standar (lensa normal)",
+        isUnfilteredStandard: true,
+      },
+      {
+        url: "https://images.unsplash.com/photo-1615874959474-d609969a20ed?w=900",
+        caption: "Area meja belajar & jendela ventilasi",
+        isUnfilteredStandard: true,
+      },
     ],
-    fasilitasKamar: ["AC", "Kasur", "Lemari", "Meja", "WiFi"],
-    fasilitasUmum: ["Dapur", "Parkir Motor", "CCTV"],
-    rincianBiaya: {
-      sewa: 750000,
-      listrik: 50000,
-      air: 25000,
-      deposit: 200000
+    inspectionReport: {
+      sanitation: {
+        status: "Lolos",
+        summary: "Kamar & kamar mandi dalam bersih, bebas kerak, tanpa bau lembap.",
+        humidity: "62% (Normal)",
+        ventilation: "Jendela bukaan 2 arah + exhaust KM",
+      },
+      utilities: {
+        wifiSpeedMbps: 38,
+        waterQuality: "PDAM jernih, tidak berbau",
+        waterFlow: "Lancar (15 L/menit)",
+      },
+      hostValidation: {
+        verifiedOwnerName: "Bapak Santoso",
+        role: "Pemilik",
+        antiFraudVerified: true,
+      },
+      documentation: {
+        noWideAngleLens: true,
+        hasVideoWalkthrough: true,
+      },
     },
-    inspeksi: {
-      skor: 4.9,
-      tanggal: "2026-10-15",
-      catatan: "Kamar bersih, ventilasi baik, dan fasilitas sesuai."
+    pricing: {
+      monthlyRent: 750000,
+      isAllIn: true,
+      electricity: "Termasuk sewa",
+      water: "Termasuk sewa",
+      wifi: "Termasuk sewa",
+      deposit: 200000,
+      hasHiddenFees: false,
     },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Gang Cempaka, Sekaran",
-    deskripsi: "Kost nyaman dengan lingkungan tenang dan akses dekat kampus."
+    roomFacilities: ["AC", "KM Dalam", "Kasur", "Lemari", "Meja Belajar"],
+    sharedFacilities: ["Parkir Motor", "Dapur", "Jemuran", "CCTV"],
+    rules: [
+      "Jam malam gerbang 23:00 WIB (penghuni bawa kunci duplikat)",
+      "Tamu lawan jenis dilarang masuk ke dalam kamar",
+      "Dilarang merokok di dalam kamar",
+      "Menjaga kebersihan area dapur dan parkiran",
+    ],
+    ownerWhatsapp: "6281234567890",
   },
   {
     id: "kost-002",
-    nama: "Kost Putri Melati",
-    tipe: "Putri",
-    harga: 650000,
-    jarakKampusM: 350,
-    lat: -7.0512,
-    lng: 110.3915,
-    verified: true,
-    fotos: [
-      "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?w=900"
+    slug: "kost-putri-melati",
+    name: "Kost Putri Melati",
+    genderType: "Putri",
+    address: "Gang Melati No. 7, Sekaran",
+    area: "Sekaran",
+    distanceMeters: 350,
+    nearestFaculties: ["FEB", "FIPP", "FMIPA"],
+    coordinates: { lat: -7.0512, lng: 110.3915 },
+    availableRooms: 4,
+    roomSize: "3 x 3 m",
+    rating: 4.8,
+    reviewCount: 24,
+    updatedAtLabel: "Diperbarui 2 hari lalu",
+    updatedAt: "2026-11-29",
+    description:
+      "Kost khusus putri dekat gerbang FMIPA dan FEB. Akses gerbang memakai kunci ganda dan diawasi langsung oleh Ibu kost yang tinggal di rumah utama.",
+    verificationTier: "VERIFIED",
+    verifiedAt: "2026-11-18",
+    videoWalkthroughUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+    photos: [
+      {
+        url: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?w=900",
+        caption: "Kamar standar tanpa filter",
+        isUnfilteredStandard: true,
+      },
+      {
+        url: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=900",
+        caption: "Koridor bersih & pencahayaan alami",
+        isUnfilteredStandard: true,
+      },
     ],
-    fasilitasKamar: ["Kasur", "Lemari", "WiFi"],
-    fasilitasUmum: ["Dapur", "Parkir Motor"],
-    rincianBiaya: {
-      sewa: 650000,
-      listrik: 40000,
-      air: 20000,
-      deposit: 150000
+    inspectionReport: {
+      sanitation: {
+        status: "Lolos",
+        summary: "Lantai keramik terawat, kamar mandi dalam bersih, bebas genangan.",
+        humidity: "64% (Normal)",
+        ventilation: "Jendela menghadap teras terbuka",
+      },
+      utilities: {
+        wifiSpeedMbps: 26,
+        waterQuality: "Sumur bor jernih tersaring",
+        waterFlow: "Stabil di lantai 1 & 2",
+      },
+      hostValidation: {
+        verifiedOwnerName: "Ibu Siti Aminah",
+        role: "Pemilik",
+        antiFraudVerified: true,
+      },
+      documentation: {
+        noWideAngleLens: true,
+        hasVideoWalkthrough: true,
+      },
     },
-    inspeksi: {
-      skor: 4.8,
-      tanggal: "2026-10-12",
-      catatan: "Lingkungan bersih dan aman."
+    pricing: {
+      monthlyRent: 650000,
+      isAllIn: false,
+      electricity: "Token terpisah",
+      water: "Termasuk sewa",
+      wifi: "Termasuk sewa",
+      deposit: null,
+      hasHiddenFees: false,
     },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Gang Melati, Sekaran",
-    deskripsi: "Kost khusus putri dengan lingkungan nyaman."
+    roomFacilities: ["Kipas Angin", "KM Dalam", "Kasur", "Lemari", "Meja Belajar"],
+    sharedFacilities: ["Parkir Motor", "Dapur", "Jemuran", "CCTV"],
+    rules: [
+      "Jam malam 22:00 WIB",
+      "Tamu laki-laki hanya di ruang tamu maksimal pukul 21:00 WIB",
+      "Dilarang membawa hewan peliharaan",
+    ],
+    ownerWhatsapp: "6281234567891",
   },
   {
     id: "kost-003",
-    nama: "Kost Harmoni Sekaran",
-    tipe: "Campur",
-    harga: 850000,
-    jarakKampusM: 600,
-    lat: -7.0525,
-    lng: 110.3930,
-    verified: true,
-    fotos: [
-      "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=900"
+    slug: "kost-harmoni-sekaran",
+    name: "Kost Harmoni Sekaran",
+    genderType: "Campur",
+    address: "Jl. Sekaran Raya No. 28, Sekaran",
+    area: "Sekaran",
+    distanceMeters: 600,
+    nearestFaculties: ["FT", "FBS", "FISIP"],
+    coordinates: { lat: -7.0525, lng: 110.393 },
+    availableRooms: 1,
+    roomSize: "3 x 4 m",
+    rating: 4.7,
+    reviewCount: 15,
+    updatedAtLabel: "Diperbarui 3 hari lalu",
+    updatedAt: "2026-11-28",
+    description:
+      "Kost strategis di pinggir Jalan Sekaran Raya dengan pemisahan blok kamar putra dan putri. Cocok untuk mahasiswa FT dan FBS.",
+    verificationTier: "VERIFIED",
+    verifiedAt: "2026-11-12",
+    videoWalkthroughUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+    photos: [
+      {
+        url: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=900",
+        caption: "Kamar AC tampak sudut asli",
+        isUnfilteredStandard: true,
+      },
     ],
-    fasilitasKamar: ["AC", "Kasur", "Lemari", "WiFi"],
-    fasilitasUmum: ["Dapur", "CCTV", "Laundry"],
-    rincianBiaya: {
-      sewa: 850000,
-      listrik: 50000,
-      air: 30000,
-      deposit: 200000
+    inspectionReport: {
+      sanitation: {
+        status: "Catatan",
+        summary: "Kamar bersih, namun area jemuran lantai 2 agak teduh saat sore.",
+        humidity: "68% (Cukup baik)",
+        ventilation: "Ventilasi silang koridor & jendela kamar",
+      },
+      utilities: {
+        wifiSpeedMbps: 42,
+        waterQuality: "PDAM jernih",
+        waterFlow: "Lancar dengan pompa pendorong",
+      },
+      hostValidation: {
+        verifiedOwnerName: "Mas Dimas Pratama",
+        role: "Penjaga Resmi",
+        antiFraudVerified: true,
+      },
+      documentation: {
+        noWideAngleLens: true,
+        hasVideoWalkthrough: true,
+      },
     },
-    inspeksi: {
-      skor: 4.7,
-      tanggal: "2026-10-10",
-      catatan: "Bangunan terawat dan fasilitas berfungsi."
+    pricing: {
+      monthlyRent: 850000,
+      isAllIn: true,
+      electricity: "Termasuk sewa",
+      water: "Termasuk sewa",
+      wifi: "Termasuk sewa",
+      deposit: 200000,
+      hasHiddenFees: false,
     },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Jalan Sekaran Raya",
-    deskripsi: "Kost dengan fasilitas lengkap dan lokasi strategis."
+    roomFacilities: ["AC", "KM Dalam", "Kasur", "Lemari", "Meja Belajar"],
+    sharedFacilities: ["Parkir Motor", "Dapur", "Laundry", "CCTV"],
+    rules: [
+      "Blok kamar putra dan putri terpisah lantai",
+      "Tamu berkunjung wajib lapor penjaga maksimal pukul 21:00 WIB",
+      "Dilarang membuat kegaduhan setelah pukul 23:00 WIB",
+    ],
+    ownerWhatsapp: "6281234567892",
   },
   {
     id: "kost-004",
-    nama: "Kost Bintang Residence",
-    tipe: "Putra",
-    harga: 550000,
-    jarakKampusM: 800,
-    lat: -7.0530,
-    lng: 110.3940,
-    verified: true,
-    fotos: [
-      "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=900"
+    slug: "kost-bintang-residence",
+    name: "Kost Bintang Residence",
+    genderType: "Putra",
+    address: "Gang Bintang No. 3, Sekaran",
+    area: "Sekaran",
+    distanceMeters: 780,
+    nearestFaculties: ["FT", "FIK", "FBS"],
+    coordinates: { lat: -7.053, lng: 110.394 },
+    availableRooms: 5,
+    roomSize: "3 x 3 m",
+    rating: 4.6,
+    reviewCount: 11,
+    updatedAtLabel: "Diperbarui 5 hari lalu",
+    updatedAt: "2026-11-26",
+    description:
+      "Kost ekonomis dengan kamar mandi luar terawat (rasio 1:3) dan parkiran motor beratap kanopi.",
+    verificationTier: "VERIFIED",
+    verifiedAt: "2026-11-10",
+    photos: [
+      {
+        url: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=900",
+        caption: "Kamar tipe standar tanpa wide lens",
+        isUnfilteredStandard: true,
+      },
     ],
-    fasilitasKamar: ["Kasur", "Lemari", "Meja"],
-    fasilitasUmum: ["Parkir Motor", "Dapur"],
-    rincianBiaya: {
-      sewa: 550000,
-      listrik: 30000,
-      air: 20000,
-      deposit: 100000
+    inspectionReport: {
+      sanitation: {
+        status: "Lolos",
+        summary: "Kamar mandi luar dibersihkan penjaga 2 hari sekali, kamar rapi.",
+        humidity: "65% (Normal)",
+        ventilation: "Boven + jendela depan kamar",
+      },
+      utilities: {
+        wifiSpeedMbps: 22,
+        waterQuality: "Sumur artetis jernih",
+        waterFlow: "Lancar sepanjang hari",
+      },
+      hostValidation: {
+        verifiedOwnerName: "Bapak Joko Widodo",
+        role: "Pemilik",
+        antiFraudVerified: true,
+      },
+      documentation: {
+        noWideAngleLens: true,
+        hasVideoWalkthrough: false,
+      },
     },
-    inspeksi: {
-      skor: 4.6,
-      tanggal: "2026-10-08",
-      catatan: "Kondisi kamar cukup baik."
+    pricing: {
+      monthlyRent: 550000,
+      isAllIn: false,
+      electricity: "Token terpisah",
+      water: "Termasuk sewa",
+      wifi: "Termasuk sewa",
+      deposit: 100000,
+      hasHiddenFees: false,
     },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Gang Bintang, Sekaran",
-    deskripsi: "Pilihan kost ekonomis untuk mahasiswa."
+    roomFacilities: ["Kipas Angin", "Kasur", "Lemari", "Meja Belajar"],
+    sharedFacilities: ["Parkir Motor", "Dapur", "Jemuran"],
+    rules: [
+      "Dilarang memasak dengan kompor gas di dalam kamar",
+      "Parkir motor sesuai slot bernomor",
+      "Menjaga ketenangan saat jam istirahat malam",
+    ],
+    ownerWhatsapp: "6281234567893",
   },
   {
     id: "kost-005",
-    nama: "Kost Amanda",
-    tipe: "Putri",
-    harga: 950000,
-    jarakKampusM: 450,
-    lat: -7.0509,
-    lng: 110.3928,
-    verified: true,
-    fotos: [
-      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=900"
+    slug: "kost-amanda",
+    name: "Kost Amanda",
+    genderType: "Putri",
+    address: "Gang Kenanga No. 9, Sekaran",
+    area: "Sekaran",
+    distanceMeters: 450,
+    nearestFaculties: ["FMIPA", "FIPP", "FEB"],
+    coordinates: { lat: -7.0509, lng: 110.3928 },
+    availableRooms: 2,
+    roomSize: "3.5 x 4 m",
+    rating: 4.9,
+    reviewCount: 29,
+    updatedAtLabel: "Diperbarui hari ini",
+    updatedAt: "2026-12-01",
+    description:
+      "Kost putri modern dengan kamar luas, AC, kamar mandi dalam + water heater, serta koneksi WiFi simetris untuk kuliah dan riset.",
+    verificationTier: "VERIFIED",
+    verifiedAt: "2026-11-25",
+    videoWalkthroughUrl: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+    photos: [
+      {
+        url: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=900",
+        caption: "Kamar premium AC sudut normal",
+        isUnfilteredStandard: true,
+      },
     ],
-    fasilitasKamar: ["AC", "Kasur", "Lemari", "WiFi"],
-    fasilitasUmum: ["CCTV", "Dapur", "Parkir Motor"],
-    rincianBiaya: {
-      sewa: 950000,
-      listrik: 50000,
-      air: 25000,
-      deposit: 250000
+    inspectionReport: {
+      sanitation: {
+        status: "Lolos",
+        summary: "Kebersihan sangat baik, kasur springbed bersih, KM dalam kering.",
+        humidity: "59% (Ideal)",
+        ventilation: "Jendela besar + AC terawat",
+      },
+      utilities: {
+        wifiSpeedMbps: 54,
+        waterQuality: "PDAM jernih bebas kapur",
+        waterFlow: "Sangat lancar + water heater aktif",
+      },
+      hostValidation: {
+        verifiedOwnerName: "Ibu Dewi Lestari",
+        role: "Pemilik",
+        antiFraudVerified: true,
+      },
+      documentation: {
+        noWideAngleLens: true,
+        hasVideoWalkthrough: true,
+      },
     },
-    inspeksi: {
-      skor: 4.9,
-      tanggal: "2026-10-14",
-      catatan: "Fasilitas lengkap dan kebersihan sangat baik."
+    pricing: {
+      monthlyRent: 950000,
+      isAllIn: true,
+      electricity: "Termasuk sewa",
+      water: "Termasuk sewa",
+      wifi: "Termasuk sewa",
+      deposit: 250000,
+      hasHiddenFees: false,
     },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Gang Kenanga, Sekaran",
-    deskripsi: "Kost putri premium dengan fasilitas modern."
+    roomFacilities: ["AC", "KM Dalam", "Kasur", "Lemari", "Meja Belajar"],
+    sharedFacilities: ["Parkir Motor", "Dapur", "Jemuran", "CCTV"],
+    rules: [
+      "Jam malam 22:00 WIB dengan akses kartu gerbang",
+      "Tamu laki-laki dilarang masuk area kamar",
+      "Dilarang merokok dan membawa alkohol",
+    ],
+    ownerWhatsapp: "6281234567894",
   },
   {
     id: "kost-006",
-    nama: "Kost Pak Budi",
-    tipe: "Putra",
-    harga: 500000,
-    jarakKampusM: 950,
-    lat: -7.0540,
-    lng: 110.3910,
-    verified: false,
-    fotos: [
-      "https://images.unsplash.com/photo-1617104678098-de229db51175?w=900"
+    slug: "kost-pak-budi",
+    name: "Kost Pak Budi",
+    genderType: "Putra",
+    address: "Gang Mangga No. 12, Sekaran",
+    area: "Sekaran",
+    distanceMeters: 920,
+    nearestFaculties: ["FEB", "FIPP", "FISIP"],
+    coordinates: { lat: -7.054, lng: 110.391 },
+    availableRooms: 8,
+    roomSize: "3 x 3 m",
+    isNew: true,
+    updatedAtLabel: "Diperbarui 4 hari lalu",
+    updatedAt: "2026-11-27",
+    description:
+      "Kost putra sederhana dengan harga ekonomis di Gang Mangga. Informasi fasilitas dan foto disediakan oleh pemilik kost.",
+    verificationTier: "REGULAR",
+    photos: [
+      {
+        url: "https://images.unsplash.com/photo-1617104678098-de229db51175?w=900",
+        caption: "Foto kamar dari pemilik",
+      },
     ],
-    fasilitasKamar: ["Kasur", "Lemari"],
-    fasilitasUmum: ["Dapur", "Parkir Motor"],
-    rincianBiaya: {
-      sewa: 500000,
-      listrik: 30000,
-      air: 20000,
-      deposit: 100000
+    inspectionReport: null,
+    pricing: {
+      monthlyRent: 480000,
+      isAllIn: false,
+      electricity: "Token terpisah",
+      water: "Belum dicantumkan",
+      wifi: "Terpisah",
+      deposit: null,
+      hasHiddenFees: true,
     },
-    inspeksi: {
-      skor: 4.2,
-      tanggal: "2026-09-10",
-      catatan: "Belum menjalani verifikasi akhir."
-    },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Gang Mangga, Sekaran",
-    deskripsi: "Kost sederhana dengan harga terjangkau."
+    roomFacilities: ["Kasur", "Lemari", "Meja Belajar"],
+    sharedFacilities: ["Parkir Motor", "Dapur", "Jemuran"],
+    rules: [
+      "Jam malam 23:00 WIB",
+      "Membersihkan kamar masing-masing",
+      "Dilarang membawa kompor ke dalam kamar",
+    ],
+    ownerWhatsapp: "6281234567895",
   },
   {
     id: "kost-007",
-    nama: "Kost Griya Mahasiswa",
-    tipe: "Campur",
-    harga: 800000,
-    jarakKampusM: 700,
-    lat: -7.0520,
-    lng: 110.3950,
-    verified: true,
-    fotos: [
-      "https://images.unsplash.com/photo-1618220179428-22790b461013?w=900"
+    slug: "kost-dahlia",
+    name: "Kost Dahlia",
+    genderType: "Putri",
+    address: "Gang Dahlia No. 5, Banaran",
+    area: "Banaran",
+    distanceMeters: 850,
+    nearestFaculties: ["FIPP", "FEB", "FH"],
+    coordinates: { lat: -7.0545, lng: 110.3925 },
+    availableRooms: 3,
+    roomSize: "3 x 3 m",
+    rating: 4.3,
+    reviewCount: 6,
+    updatedAtLabel: "Diperbarui 1 minggu lalu",
+    updatedAt: "2026-11-24",
+    description:
+      "Kost putri area Banaran dekat warung makan dan minimarket. Data kamar diinput melalui Listing Reguler oleh pengelola.",
+    verificationTier: "REGULAR",
+    photos: [
+      {
+        url: "https://images.unsplash.com/photo-1615874959474-d609969a20ed?w=900",
+        caption: "Foto kamar (dokumen pemilik)",
+      },
     ],
-    fasilitasKamar: ["AC", "Kasur", "Meja", "WiFi"],
-    fasilitasUmum: ["Laundry", "CCTV", "Dapur"],
-    rincianBiaya: {
-      sewa: 800000,
-      listrik: 50000,
-      air: 25000,
-      deposit: 200000
+    inspectionReport: null,
+    pricing: {
+      monthlyRent: 525000,
+      isAllIn: false,
+      electricity: "Token terpisah",
+      water: "Iuran bulanan",
+      wifi: "Termasuk sewa",
+      deposit: 100000,
+      hasHiddenFees: true,
     },
-    inspeksi: {
-      skor: 4.8,
-      tanggal: "2026-10-11",
-      catatan: "Kondisi bangunan terawat."
-    },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Gang Mawar, Sekaran",
-    deskripsi: "Hunian mahasiswa dengan fasilitas bersama."
+    roomFacilities: ["Kipas Angin", "Kasur", "Lemari", "Meja Belajar"],
+    sharedFacilities: ["Parkir Motor", "Dapur", "Jemuran"],
+    rules: [
+      "Jam malam 22:30 WIB",
+      "Tamu wanita maksimal berkunjung sampai 21:00 WIB",
+      "Dilarang merokok di seluruh area kost",
+    ],
+    ownerWhatsapp: "6281234567896",
   },
   {
     id: "kost-008",
-    nama: "Kost Safira",
-    tipe: "Putri",
-    harga: 700000,
-    jarakKampusM: 500,
-    lat: -7.0505,
-    lng: 110.3908,
-    verified: true,
-    fotos: [
-      "https://images.unsplash.com/photo-1616486029423-aaa4789e8c9a?w=900"
+    slug: "kost-sari-sekaran",
+    name: "Kost Sari Sekaran",
+    genderType: "Campur",
+    address: "Jl. Raya Banaran No. 41, Banaran",
+    area: "Banaran",
+    distanceMeters: 700,
+    nearestFaculties: ["FT", "FH", "FIK"],
+    coordinates: { lat: -7.0535, lng: 110.3925 },
+    availableRooms: 0,
+    roomSize: "3 x 3.5 m",
+    rating: 4.4,
+    reviewCount: 9,
+    updatedAtLabel: "Diperbarui 6 hari lalu",
+    updatedAt: "2026-11-25",
+    description:
+      "Kost campur dekat jalan raya Banaran dengan akses mudah transportasi online. Saat ini seluruh kamar terisi.",
+    verificationTier: "REGULAR",
+    photos: [
+      {
+        url: "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=900",
+        caption: "Foto kamar dari pemilik",
+      },
     ],
-    fasilitasKamar: ["Kasur", "Lemari", "WiFi", "Meja"],
-    fasilitasUmum: ["Dapur", "Parkir Motor"],
-    rincianBiaya: {
-      sewa: 700000,
-      listrik: 40000,
-      air: 20000,
-      deposit: 150000
+    inspectionReport: null,
+    pricing: {
+      monthlyRent: 600000,
+      isAllIn: false,
+      electricity: "Belum dicantumkan",
+      water: "Termasuk sewa",
+      wifi: "Termasuk sewa",
+      deposit: null,
+      hasHiddenFees: true,
     },
-    inspeksi: {
-      skor: 4.7,
-      tanggal: "2026-10-09",
-      catatan: "Kamar cukup luas dan bersih."
-    },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Gang Safira, Sekaran",
-    deskripsi: "Kost putri dengan akses mudah ke kampus."
+    roomFacilities: ["Kipas Angin", "Kasur", "Lemari", "Meja Belajar"],
+    sharedFacilities: ["Parkir Motor", "Dapur"],
+    rules: [
+      "Menjaga ketertiban parkir motor",
+      "Tamu menginap wajib lapor pemilik",
+      "Dilarang berisik di atas jam 22:30 WIB",
+    ],
+    ownerWhatsapp: "6281234567897",
   },
   {
     id: "kost-009",
-    nama: "Kost Java House",
-    tipe: "Campur",
-    harga: 1100000,
-    jarakKampusM: 300,
-    lat: -7.0510,
-    lng: 110.3945,
-    verified: true,
-    fotos: [
-      "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=900"
+    slug: "kost-cempaka-patemon",
+    name: "Kost Cempaka Patemon",
+    genderType: "Putri",
+    address: "Jl. Taman Siswa Gang Cempaka, Patemon",
+    area: "Patemon",
+    distanceMeters: 640,
+    nearestFaculties: ["FBS", "FT", "FH"],
+    coordinates: { lat: -7.0518, lng: 110.3935 },
+    availableRooms: 2,
+    roomSize: "3 x 3.5 m",
+    isNew: true,
+    updatedAtLabel: "Diperbarui kemarin",
+    updatedAt: "2026-11-30",
+    description:
+      "Kost putri ber-AC di kawasan Patemon dengan kamar mandi dalam. Informasi disediakan langsung oleh pemilik kost.",
+    verificationTier: "REGULAR",
+    photos: [
+      {
+        url: "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?w=900",
+        caption: "Foto kamar tipe AC dari pemilik",
+      },
     ],
-    fasilitasKamar: ["AC", "Kasur", "Lemari", "WiFi"],
-    fasilitasUmum: ["CCTV", "Laundry", "Dapur"],
-    rincianBiaya: {
-      sewa: 1100000,
-      listrik: 60000,
-      air: 30000,
-      deposit: 300000
+    inspectionReport: null,
+    pricing: {
+      monthlyRent: 720000,
+      isAllIn: false,
+      electricity: "Token terpisah",
+      water: "Termasuk sewa",
+      wifi: "Termasuk sewa",
+      deposit: 150000,
+      hasHiddenFees: true,
     },
-    inspeksi: {
-      skor: 5.0,
-      tanggal: "2026-10-16",
-      catatan: "Kondisi bangunan dan fasilitas sangat baik."
-    },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Jalan Taman Siswa, Sekaran",
-    deskripsi: "Kost premium dekat area kampus."
+    roomFacilities: ["AC", "KM Dalam", "Kasur", "Lemari", "Meja Belajar"],
+    sharedFacilities: ["Parkir Motor", "Dapur", "Jemuran", "CCTV"],
+    rules: [
+      "Jam malam 22:00 WIB",
+      "Matikan AC dan lampu saat meninggalkan kamar",
+      "Tamu hanya di ruang tamu depan",
+    ],
+    ownerWhatsapp: "6281234567899",
   },
   {
     id: "kost-010",
-    nama: "Kost Dahlia",
-    tipe: "Putri",
-    harga: 600000,
-    jarakKampusM: 850,
-    lat: -7.0545,
-    lng: 110.3925,
-    verified: false,
-    fotos: [
-      "https://images.unsplash.com/photo-1615874959474-d609969a20ed?w=900"
+    slug: "kost-arjuna",
+    name: "Kost Arjuna",
+    genderType: "Putra",
+    address: "Gang Arjuna No. 11, Sekaran",
+    area: "Sekaran",
+    distanceMeters: 550,
+    nearestFaculties: ["FMIPA", "FT", "FISIP"],
+    coordinates: { lat: -7.0522, lng: 110.3942 },
+    availableRooms: 3,
+    roomSize: "3 x 3.5 m",
+    rating: 4.5,
+    reviewCount: 7,
+    updatedAtLabel: "Diperbarui 3 hari lalu",
+    updatedAt: "2026-11-28",
+    description:
+      "Kost putra akses cepat ke gerbang FT dan FMIPA. Info terstruktur dari pemilik kost.",
+    verificationTier: "REGULAR",
+    photos: [
+      {
+        url: "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?w=900",
+        caption: "Tampak kamar dari pemilik",
+      },
     ],
-    fasilitasKamar: ["Kasur", "Lemari", "Meja"],
-    fasilitasUmum: ["Dapur"],
-    rincianBiaya: {
-      sewa: 600000,
-      listrik: 35000,
-      air: 20000,
-      deposit: 100000
+    inspectionReport: null,
+    pricing: {
+      monthlyRent: 650000,
+      isAllIn: false,
+      electricity: "Token terpisah",
+      water: "Iuran bulanan",
+      wifi: "Termasuk sewa",
+      deposit: null,
+      hasHiddenFees: true,
     },
-    inspeksi: {
-      skor: 4.1,
-      tanggal: "2026-09-15",
-      catatan: "Menunggu proses verifikasi."
-    },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Gang Dahlia, Sekaran",
-    deskripsi: "Kost sederhana khusus putri."
+    roomFacilities: ["Kipas Angin", "Kasur", "Lemari", "Meja Belajar"],
+    sharedFacilities: ["Parkir Motor", "Dapur", "Jemuran"],
+    rules: [
+      "Jam malam 23:00 WIB",
+      "Dilarang merokok di dalam kamar",
+      "Parkir motor menghadap ke dalam",
+    ],
+    ownerWhatsapp: "6281234567900",
   },
-  {
-    id: "kost-011",
-    nama: "Kost Arjuna",
-    tipe: "Putra",
-    harga: 900000,
-    jarakKampusM: 550,
-    lat: -7.0535,
-    lng: 110.3905,
-    verified: true,
-    fotos: [
-      "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?w=900"
-    ],
-    fasilitasKamar: ["AC", "Kasur", "Lemari", "WiFi"],
-    fasilitasUmum: ["Parkir Motor", "CCTV"],
-    rincianBiaya: {
-      sewa: 900000,
-      listrik: 50000,
-      air: 25000,
-      deposit: 200000
-    },
-    inspeksi: {
-      skor: 4.8,
-      tanggal: "2026-10-13",
-      catatan: "Kamar bersih dan pencahayaan baik."
-    },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Gang Arjuna, Sekaran",
-    deskripsi: "Kost putra dengan kamar nyaman."
-  },
-  {
-    id: "kost-012",
-    nama: "Kost Cendana",
-    tipe: "Campur",
-    harga: 750000,
-    jarakKampusM: 1200,
-    lat: -7.0550,
-    lng: 110.3940,
-    verified: true,
-    fotos: [
-      "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?w=900"
-    ],
-    fasilitasKamar: ["Kasur", "Lemari", "WiFi"],
-    fasilitasUmum: ["Dapur", "Parkir Motor"],
-    rincianBiaya: {
-      sewa: 750000,
-      listrik: 40000,
-      air: 25000,
-      deposit: 150000
-    },
-    inspeksi: {
-      skor: 4.6,
-      tanggal: "2026-10-07",
-      catatan: "Kondisi bangunan baik dan terawat."
-    },
-    tersedia: true,
-    whatsapp: "6281234567890",
-    alamat: "Gang Cendana, Sekaran",
-    deskripsi: "Kost dengan lingkungan tenang."
-  }
 ];
