@@ -124,6 +124,24 @@ a {
   transform: translateY(-2px);
 }
 
+.poi-marker-wrapper {
+  border: 0;
+  background: transparent;
+}
+
+.poi-marker-icon {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--poi-color);
+  border-radius: 9999px;
+  background: #FFFFFF;
+  color: var(--poi-color);
+  box-shadow: 0 2px 6px rgb(15 23 42 / 20%);
+}
+
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   border-radius: 16px;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -10,6 +10,8 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Droplets,
   Heart,
   MapPin,
@@ -41,6 +43,7 @@ import { useSavedStore } from "@/store/savedStore";
 import { useCompareStore } from "@/store/compareStore";
 import { useContactStore } from "@/store/contactStore";
 import Badge from "@/components/ui/badge";
+import Modal from "@/components/ui/Modal";
 
 export default function KostDetailClient({
   kost,
@@ -49,7 +52,24 @@ export default function KostDetailClient({
 }) {
   const router = useRouter();
   const [activeImage, setActiveImage] = useState(0);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const photoCount = kost?.photos.length ?? 0;
+
+  useEffect(() => {
+    if (!galleryOpen || photoCount < 2) return;
+
+    function handleGalleryKeys(event: KeyboardEvent) {
+      if (event.key === "ArrowLeft") {
+        setActiveImage((current) => (current - 1 + photoCount) % photoCount);
+      } else if (event.key === "ArrowRight") {
+        setActiveImage((current) => (current + 1) % photoCount);
+      }
+    }
+
+    window.addEventListener("keydown", handleGalleryKeys);
+    return () => window.removeEventListener("keydown", handleGalleryKeys);
+  }, [galleryOpen, photoCount]);
 
   const { savedIds, toggleSaved } = useSavedStore();
   const { compareIds, toggleCompare } = useCompareStore();
@@ -82,6 +102,15 @@ export default function KostDetailClient({
   const isFull = kost.availableRooms === 0;
   const stale = kost.updatedAt ? isOlderThan30Days(kost.updatedAt) : false;
   const initialCost = estimateInitialMoveInCost(kost);
+  const activeImageIndex = Math.min(activeImage, kost.photos.length - 1);
+  const activePhoto = kost.photos[activeImageIndex];
+  const visiblePhotos = kost.photos.slice(0, 3);
+  const extraPhotoCount = Math.max(0, kost.photos.length - visiblePhotos.length);
+
+  function openGallery(index: number) {
+    setActiveImage(index);
+    setGalleryOpen(true);
+  }
 
   function handleShare() {
     navigator.clipboard.writeText(window.location.href);
@@ -245,45 +274,63 @@ export default function KostDetailClient({
           </div>
         </section>
 
-        {/* GALLERY */}
-        <section className="grid gap-3 md:grid-cols-4">
-          <div className="relative flex h-72 items-center justify-center overflow-hidden rounded-2xl border border-[#E2E8F0] bg-slate-100 md:col-span-3 md:h-[420px]">
-            {kost.photos[activeImage] ? (
-              <>
-                <Image
-                  src={kost.photos[activeImage].url}
-                  alt={kost.photos[activeImage].caption || kost.name}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 75vw"
-                  unoptimized
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-slate-900/75 px-3 py-1 text-xs font-medium text-white backdrop-blur-xs">
-                    {kost.photos[activeImage].caption}
+        {/* COMBINED VIDEO AND PHOTO GALLERY */}
+        <section aria-label="Galeri media kost" className="mb-6">
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+            <div className="relative aspect-video overflow-hidden rounded-2xl border border-[#E2E8F0] bg-slate-950 lg:aspect-auto lg:h-[420px]">
+              {kost.videoWalkthroughUrl ? (
+                <>
+                  <video
+                    controls
+                    playsInline
+                    preload="metadata"
+                    poster={kost.photos[0]?.url}
+                    className="absolute inset-0 h-full w-full object-contain"
+                  >
+                    <source
+                      src={kost.videoWalkthroughUrl}
+                      type="video/mp4"
+                    />
+                    Browser Anda tidak mendukung pemutar video HTML5.
+                  </video>
+                  <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-slate-900/75 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-xs">
+                    <Play size={13} className="fill-white" />
+                    Video Walkthrough 30 Detik
                   </span>
-                  {kost.photos[activeImage].isUnfilteredStandard && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#047857]/90 px-3 py-1 text-xs font-semibold text-white">
-                      <Camera size={12} />
-                      Foto Standar Tanpa Wide-Angle
-                    </span>
-                  )}
-                </div>
-              </>
-            ) : (
-              <span className="text-sm text-[#64748B]">Foto belum tersedia</span>
-            )}
-          </div>
+                </>
+              ) : activePhoto ? (
+                <button
+                  type="button"
+                  onClick={() => openGallery(activeImageIndex)}
+                  aria-label="Buka foto kost ukuran besar"
+                  className="absolute inset-0"
+                >
+                  <Image
+                    src={activePhoto.url}
+                    alt={activePhoto.caption || kost.name}
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 75vw"
+                    unoptimized
+                    className="object-cover"
+                  />
+                </button>
+              ) : (
+                <span className="absolute inset-0 flex items-center justify-center text-sm text-slate-300">
+                  Foto dan video belum tersedia
+                </span>
+              )}
+            </div>
 
-          {kost.photos.length > 1 && (
-            <div className="flex gap-3 overflow-x-auto md:flex-col">
-              {kost.photos.map((photo, index) => (
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:h-[420px] lg:flex-col lg:justify-center lg:overflow-hidden lg:p-0">
+              {visiblePhotos.map((photo, index) => (
                 <button
                   key={`${photo.url}-${index}`}
                   type="button"
-                  onClick={() => setActiveImage(index)}
-                  className={`relative h-24 min-w-32 overflow-hidden rounded-xl border-2 md:h-32 ${
-                    activeImage === index
+                  onClick={() => openGallery(index)}
+                  aria-label={`Lihat foto ${index + 1} ukuran besar`}
+                  aria-pressed={activeImageIndex === index}
+                  className={`relative h-24 w-36 shrink-0 overflow-hidden rounded-xl border-2 transition-colors lg:h-32 lg:w-full lg:flex-none ${
+                    activeImageIndex === index
                       ? "border-[#047857]"
                       : "border-[#E2E8F0]"
                   }`}
@@ -293,13 +340,77 @@ export default function KostDetailClient({
                     alt={photo.caption || `Foto ${index + 1}`}
                     fill
                     unoptimized
+                    sizes="(max-width: 1024px) 144px, 25vw"
                     className="object-cover"
                   />
+                  {extraPhotoCount > 0 && index === visiblePhotos.length - 1 && (
+                    <span className="absolute inset-0 flex items-center justify-center bg-slate-950/60 text-sm font-bold text-white">
+                      +{extraPhotoCount} Foto
+                    </span>
+                  )}
+                  {photo.isUnfilteredStandard && (
+                    <span className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-full bg-[#047857]/90 px-2 py-1 text-[10px] font-semibold text-white">
+                      <Camera size={11} />
+                      Standar
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
-          )}
+          </div>
         </section>
+
+        {galleryOpen && activePhoto && (
+          <Modal
+            open={galleryOpen}
+            onClose={() => setGalleryOpen(false)}
+            subtitle={`Foto ${activeImageIndex + 1} dari ${photoCount}`}
+            title={kost.name}
+            className="max-w-5xl"
+          >
+            <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-950 sm:aspect-video">
+              <Image
+                src={activePhoto.url}
+                alt={activePhoto.caption || kost.name}
+                fill
+                sizes="(max-width: 768px) 100vw, 80vw"
+                unoptimized
+                className="object-contain"
+              />
+              {photoCount > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImage(
+                        (current) => (current - 1 + photoCount) % photoCount
+                      )
+                    }
+                    aria-label="Foto sebelumnya"
+                    className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-slate-900/75 text-white hover:bg-slate-900"
+                  >
+                    <ChevronLeft size={22} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImage((current) => (current + 1) % photoCount)
+                    }
+                    aria-label="Foto berikutnya"
+                    className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-slate-900/75 text-white hover:bg-slate-900"
+                  >
+                    <ChevronRight size={22} />
+                  </button>
+                </>
+              )}
+            </div>
+            {activePhoto.caption && (
+              <p className="mt-3 text-center text-sm text-[#475569]">
+                {activePhoto.caption}
+              </p>
+            )}
+          </Modal>
+        )}
 
         {/* MAIN CONTENT GRID */}
         <div className="mt-8 grid gap-6 lg:grid-cols-3">
@@ -445,36 +556,6 @@ export default function KostDetailClient({
                   </div>
                 </div>
 
-                {/* Video Walkthrough 30 Detik */}
-                {kost.videoWalkthroughUrl && (
-                  <div className="mt-5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#047857] text-white">
-                          <Play size={14} className="fill-white" />
-                        </span>
-                        <div>
-                          <h3 className="text-sm font-bold text-[#0F172A]">
-                            Video Walkthrough 30 Detik (Tanpa Edit Berlebihan)
-                          </h3>
-                          <p className="text-xs text-[#64748B]">
-                            Rekaman nyata akses koridor, kamar, dan kamar mandi
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    <video
-                      controls
-                      playsInline
-                      preload="metadata"
-                      poster={kost.photos[0]?.url}
-                      className="max-h-72 w-full rounded-xl border border-[#E2E8F0] bg-slate-900 object-cover"
-                    >
-                      <source src={kost.videoWalkthroughUrl} type="video/mp4" />
-                      Browser Anda tidak mendukung pemutar video HTML5.
-                    </video>
-                  </div>
-                )}
               </section>
             ) : (
               <section
@@ -696,24 +777,12 @@ export default function KostDetailClient({
 
       {/* STICKY BOTTOM CTA */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E2E8F0] bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-xs text-[#64748B]">
-              {kost.availableRooms > 0
-                ? `Tersisa ${kost.availableRooms} kamar`
-                : "Saat ini penuh"}
-            </p>
-            <p className="font-heading text-lg font-extrabold tabular-nums text-[#0F172A]">
-              {formatRupiah(kost.pricing.monthlyRent)}
-              <span className="text-xs font-normal text-[#64748B]">/bln</span>
-            </p>
-          </div>
-
+        <div className="mx-auto flex max-w-7xl justify-end">
           <button
             type="button"
             onClick={handleWhatsApp}
             disabled={!kost.ownerWhatsapp}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-5 text-sm font-bold text-white transition-colors hover:bg-[#15803D] disabled:opacity-50 sm:flex-none"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-5 text-sm font-bold text-white transition-colors hover:bg-[#15803D] disabled:opacity-50 sm:w-auto"
           >
             <MessageCircle size={18} />
             {kost.ownerWhatsapp

@@ -1,22 +1,62 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight, MapPin, Search, ShieldCheck, Star } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  MapPin,
+  Search,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
 import Header from "@/components/layout/header";
 import MapCanvas from "@/components/map/MapCanvas";
+import RoutePlannerPanel from "@/components/map/RoutePlannerPanel";
+import { POI_CATEGORY_CONFIG } from "@/components/map/poiCategories";
+import { useRoutePlanner } from "@/hooks/useRoutePlanner";
 import type { KostListing } from "@/types";
+import type {
+  CampusLandmarkOption,
+  MapPoi,
+  PoiCategory,
+} from "@/types/map";
 import { formatRupiah } from "@/utils/formatRupiah";
 import { formatKostAddress } from "@/utils/formatKostAddress";
 import { sortKostListings } from "@/utils/kostHelpers";
 
-export default function PetaClient({ kostData }: { kostData: KostListing[] }) {
+function isMapPoi(value: unknown): value is MapPoi {
+  if (typeof value !== "object" || value === null) return false;
+  const poi = value as Record<string, unknown>;
+  return (
+    typeof poi.id === "string" &&
+    typeof poi.name === "string" &&
+    typeof poi.lat === "number" &&
+    Number.isFinite(poi.lat) &&
+    typeof poi.lng === "number" &&
+    Number.isFinite(poi.lng) &&
+    POI_CATEGORY_CONFIG.some((category) => category.category === poi.category)
+  );
+}
+
+export default function PetaClient({
+  kostData,
+  landmarks,
+}: {
+  kostData: KostListing[];
+  landmarks: CampusLandmarkOption[];
+}) {
   const [search, setSearch] = useState("");
   const [onlyVerified, setOnlyVerified] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
   const [hoveredId, setHoveredId] = useState<string>();
   const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [visiblePoiCategories, setVisiblePoiCategories] = useState<PoiCategory[]>(
+    () => POI_CATEGORY_CONFIG.map(({ category }) => category)
+  );
+  const [pois, setPois] = useState<MapPoi[]>([]);
+  const [poiError, setPoiError] = useState(false);
+  const [poiLoading, setPoiLoading] = useState(true);
 
   const filteredKost = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -26,7 +66,9 @@ export default function PetaClient({ kostData }: { kostData: KostListing[] }) {
         kost.name.toLowerCase().includes(keyword) ||
         kost.address.toLowerCase().includes(keyword) ||
         kost.area.toLowerCase().includes(keyword) ||
-        kost.nearestFaculties.some((f) => f.toLowerCase().includes(keyword));
+        kost.nearestFaculties.some((faculty) =>
+          faculty.toLowerCase().includes(keyword)
+        );
       const matchesTier =
         !onlyVerified || kost.verificationTier === "VERIFIED";
       return matchesSearch && matchesTier;
@@ -34,8 +76,56 @@ export default function PetaClient({ kostData }: { kostData: KostListing[] }) {
     return sortKostListings(list, "Prioritas Verified");
   }, [search, onlyVerified, kostData]);
 
+  const selectedKost = kostData.find((kost) => kost.id === selectedId) ?? null;
+  const planner = useRoutePlanner(
+    selectedKost ? selectedKost.coordinates : null,
+    landmarks
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/poi", { signal: controller.signal })
+      .then(async (response) => {
+        const payload: unknown = await response.json();
+        if (!response.ok) throw new Error("Data tempat sekitar belum tersedia.");
+        if (
+          typeof payload !== "object" ||
+          payload === null ||
+          !("pois" in payload) ||
+          !Array.isArray(payload.pois) ||
+          !payload.pois.every(isMapPoi)
+        ) {
+          throw new Error("Data tempat sekitar belum tersedia.");
+        }
+        return payload.pois;
+      })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setPois(result);
+        setPoiError(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setPois([]);
+        setPoiError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPoiLoading(false);
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  function togglePoiCategory(category: PoiCategory) {
+    setVisiblePoiCategories((current) =>
+      current.includes(category)
+        ? current.filter((value) => value !== category)
+        : [...current, category]
+    );
+  }
+
   const searchField = (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2.5">
       <label className="flex min-h-11 items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 shadow-xs focus-within:ring-2 focus-within:ring-[#047857]">
         <Search size={17} className="shrink-0 text-[#64748B]" />
         <input
@@ -43,6 +133,7 @@ export default function PetaClient({ kostData }: { kostData: KostListing[] }) {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Cari nama kost, area, atau fakultas..."
+          aria-label="Cari kost"
           className="w-full bg-transparent text-sm text-[#0F172A] outline-none placeholder:text-[#64748B]"
         />
       </label>
@@ -73,6 +164,34 @@ export default function PetaClient({ kostData }: { kostData: KostListing[] }) {
           Verified Saja
         </button>
       </div>
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:flex-wrap lg:overflow-visible">
+        {POI_CATEGORY_CONFIG.map(({ category, label, color, icon: Icon }) => {
+          const enabled = visiblePoiCategories.includes(category);
+          return (
+            <button
+              key={category}
+              type="button"
+              onClick={() => togglePoiCategory(category)}
+              aria-pressed={enabled}
+              className={`inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors ${
+                enabled
+                  ? "border-[#E2E8F0] bg-white text-[#0F172A]"
+                  : "border-[#E2E8F0] bg-slate-100 text-[#94A3B8]"
+              }`}
+            >
+              <Icon size={13} color={enabled ? color : "currentColor"} />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      {(poiError || poiLoading) && (
+        <p role="status" className="text-[11px] text-[#64748B]">
+          {poiError
+            ? "Data tempat sekitar belum tersedia."
+            : "Memuat tempat sekitar..."}
+        </p>
+      )}
     </div>
   );
 
@@ -86,6 +205,11 @@ export default function PetaClient({ kostData }: { kostData: KostListing[] }) {
             selectedId={selectedId}
             highlightedId={hoveredId}
             onSelect={setSelectedId}
+            routePositions={planner.route?.positions}
+            destination={planner.selectedLandmark}
+            pois={pois}
+            visiblePoiCategories={visiblePoiCategories}
+            userLocation={planner.userLocation}
           />
         </div>
 
@@ -134,6 +258,15 @@ export default function PetaClient({ kostData }: { kostData: KostListing[] }) {
               sheetExpanded ? "max-h-[calc(65vh-76px)]" : "max-h-[calc(38vh-76px)]"
             }`}
           >
+            {selectedKost && (
+              <div className="p-3">
+                <RoutePlannerPanel
+                  kostName={selectedKost.name}
+                  landmarks={landmarks}
+                  planner={planner}
+                />
+              </div>
+            )}
             {filteredKost.map((kost) => {
               const isVerified = kost.verificationTier === "VERIFIED";
               return (
@@ -221,7 +354,7 @@ export default function PetaClient({ kostData }: { kostData: KostListing[] }) {
             )}
           </div>
           <p className="hidden border-t border-[#E2E8F0] px-5 py-3 text-xs text-[#64748B] lg:block">
-            Peta © OpenStreetMap · Pin hijau menandakan kost KlikKost Verified.
+            Peta © OpenStreetMap contributors · Pin hijau menandakan kost KlikKost Verified.
           </p>
         </aside>
       </div>

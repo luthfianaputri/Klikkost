@@ -11,6 +11,7 @@ import type {
   KostListing,
   KostPricing,
 } from "@/types";
+import type { CampusLandmarkOption } from "@/types/map";
 import { kostData as fallbackMockData } from "@/data/kost.mock";
 import { formatRelativeTime } from "@/utils/formatRupiah";
 import { sortKostListings } from "@/utils/kostHelpers";
@@ -289,6 +290,27 @@ export async function getKosts(): Promise<KostListing[]> {
     );
     return sortKostListings(fallbackMockData, "Prioritas Verified");
   }
+}
+
+export async function getCampusLandmarks(): Promise<CampusLandmarkOption[]> {
+  return prisma.campusLandmark.findMany({
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      latitude: true,
+      longitude: true,
+    },
+  }).then((landmarks) =>
+    landmarks.map((landmark) => ({
+      id: landmark.id,
+      code: landmark.code,
+      name: landmark.name,
+      lat: landmark.latitude,
+      lng: landmark.longitude,
+    }))
+  );
 }
 
 export async function getKostById(idOrSlug: string): Promise<KostListing | null> {

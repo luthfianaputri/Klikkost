@@ -2,13 +2,23 @@
 
 import dynamic from "next/dynamic";
 import type { KostListing } from "@/types";
+import type {
+  CampusLandmarkOption,
+  MapCoordinate,
+  MapPoi,
+  PoiCategory,
+} from "@/types/map";
 
 interface MapCanvasProps {
   kosts: KostListing[];
   selectedId?: string;
   highlightedId?: string;
   onSelect?: (id: string) => void;
-  routeToSelected?: boolean;
+  routePositions?: MapCoordinate[];
+  destination?: CampusLandmarkOption | null;
+  pois?: MapPoi[];
+  visiblePoiCategories?: PoiCategory[];
+  userLocation?: MapCoordinate | null;
 }
 
 const InteractiveMap = dynamic(() => import("./InteractiveMap"), {
@@ -25,7 +35,11 @@ export default function MapCanvas({
   selectedId,
   highlightedId,
   onSelect,
-  routeToSelected = false,
+  routePositions,
+  destination,
+  pois = [],
+  visiblePoiCategories = [],
+  userLocation,
 }: MapCanvasProps) {
   return (
     <InteractiveMap
@@ -33,7 +47,11 @@ export default function MapCanvas({
       selectedId={selectedId}
       highlightedId={highlightedId}
       onSelect={onSelect}
-      routeToSelected={routeToSelected}
+      routePositions={routePositions}
+      destination={destination}
+      pois={pois}
+      visiblePoiCategories={visiblePoiCategories}
+      userLocation={userLocation}
     />
   );
 }
