@@ -1,6 +1,8 @@
 import {
   Banknote,
+  Cross,
   Copy,
+  Landmark,
   Store,
   Utensils,
   WashingMachine,
@@ -20,5 +22,7 @@ export const POI_CATEGORY_CONFIG: {
   { category: "food", label: "Tempat makan", color: "#EA580C", icon: Utensils },
   { category: "convenience", label: "Minimarket", color: "#0891B2", icon: Store },
   { category: "copyshop", label: "Fotokopi", color: "#2563EB", icon: Copy },
-  { category: "atm", label: "ATM", color: "#047857", icon: Banknote },
+  { category: "atm", label: "ATM & Bank", color: "#047857", icon: Banknote },
+  { category: "pharmacy", label: "Apotek", color: "#BE123C", icon: Cross },
+  { category: "worship", label: "Masjid/Mushola", color: "#334155", icon: Landmark },
 ];

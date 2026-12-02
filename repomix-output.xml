@@ -1,0 +1,4368 @@
+This file is a merged representation of a subset of the codebase, containing specifically included files, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of a subset of the repository's contents that is considered the most important context.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Only files matching these patterns are included: package.json, src/app/globals.css, src/app/peta/**, src/app/api/poi/**, src/components/map/**, src/constants/map.ts, src/types/**, src/hooks/useRoutePlanner.ts, src/store/filterStore.ts, src/app/rute/**, src/app/kost/[id]/KostDetailClient.tsx
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+src/
+  app/
+    api/
+      poi/
+        geoapifyMapper.ts
+        route.test.ts
+        route.ts
+    kost/
+      [id]/
+        KostDetailClient.tsx
+    peta/
+      page.tsx
+      PetaClient.tsx
+    rute/
+      [id]/
+        page.tsx
+        RuteClient.tsx
+    globals.css
+  components/
+    map/
+      InteractiveMap.tsx
+      MapCanvas.tsx
+      MapLegend.tsx
+      poiCategories.ts
+      RoutePlannerPanel.tsx
+  constants/
+    map.ts
+  hooks/
+    useRoutePlanner.ts
+  store/
+    filterStore.ts
+  types/
+    index.ts
+    map.ts
+package.json
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="src/app/api/poi/geoapifyMapper.ts">
+import type { PoiCategory } from "@/types/map";
+
+export interface MappedPoi {
+  poi: {
+    id: string;
+    name: string;
+    category: PoiCategory;
+    lat: number;
+    lng: number;
+  };
+  hasExplicitName: boolean;
+  elementType: string;
+  metadataCount: number;
+}
+
+type ResolvePoiName = (
+  tags: Record<string, unknown>,
+  category: PoiCategory
+) => { name: string; hasExplicitName: boolean };
+
+const GEOAPIFY_POI_CATEGORIES: Partial<Record<PoiCategory, readonly string[]>> = {
+  laundry: ["service.cleaning.laundry"],
+  repair: ["service.vehicle.repair"],
+  food: [
+    "catering.restaurant",
+    "catering.cafe",
+    "catering.fast_food",
+    "catering.food_court",
+  ],
+  convenience: ["commercial.convenience", "commercial.supermarket"],
+  copyshop: ["commercial.stationery"],
+  atm: ["service.financial.atm", "service.financial.bank"],
+  pharmacy: [
+    "healthcare.pharmacy",
+    "commercial.health_and_beauty.pharmacy",
+  ],
+  worship: ["religion.place_of_worship"],
+};
+
+export const GEOAPIFY_CATEGORIES = [
+  ...new Set(
+    Object.values(GEOAPIFY_POI_CATEGORIES).flatMap(
+      (categories) => categories ?? []
+    )
+  ),
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getTagText(tags: Record<string, unknown>, key: string) {
+  const value = tags[key];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function isCopyshopName(name: string) {
+  return /\b(fotocopy|fotokopi|foto\s*copy|photocopy|copy|printing?|percetakan|cetak)\b/i.test(
+    name
+  );
+}
+
+export function mapGeoapifyFeatures(
+  payload: unknown,
+  resolveName: ResolvePoiName
+): MappedPoi[] {
+  if (!isRecord(payload) || !Array.isArray(payload.features)) {
+    throw new Error("Format data Geoapify tidak valid.");
+  }
+
+  return payload.features.flatMap((feature: unknown) => {
+    if (
+      !isRecord(feature) ||
+      !isRecord(feature.properties) ||
+      !isRecord(feature.geometry) ||
+      feature.geometry.type !== "Point" ||
+      !Array.isArray(feature.geometry.coordinates)
+    ) {
+      return [];
+    }
+
+    const properties = feature.properties;
+    const [lng, lat] = feature.geometry.coordinates;
+    if (
+      typeof lat !== "number" ||
+      !Number.isFinite(lat) ||
+      typeof lng !== "number" ||
+      !Number.isFinite(lng)
+    ) {
+      return [];
+    }
+
+    const categories = Array.isArray(properties.categories)
+      ? properties.categories.filter(
+          (category): category is string => typeof category === "string"
+        )
+      : [];
+    const matchingCategories = Object.entries(
+      GEOAPIFY_POI_CATEGORIES
+    ).flatMap(([category, providerCategories]) =>
+      providerCategories?.some((providerCategory) =>
+        categories.includes(providerCategory)
+      )
+        ? [category as PoiCategory]
+        : []
+    );
+    if (!matchingCategories.length) return [];
+
+    const explicitName = getTagText(properties, "name");
+    const elementId =
+      getTagText(properties, "place_id") ??
+      (typeof feature.id === "string" || typeof feature.id === "number"
+        ? String(feature.id)
+        : `${lat.toFixed(6)},${lng.toFixed(6)}`);
+    const metadataCount = Object.values(properties).filter(
+      (value) => value !== null && value !== undefined && String(value).trim()
+    ).length;
+
+    return matchingCategories.flatMap((category) => {
+      if (
+        category === "copyshop" &&
+        (!explicitName || !isCopyshopName(explicitName))
+      ) {
+        return [];
+      }
+
+      const { name, hasExplicitName } = resolveName(properties, category);
+      return [
+        {
+          poi: {
+            id: `geoapify/${elementId}:${category}`,
+            name,
+            category,
+            lat,
+            lng,
+          },
+          hasExplicitName,
+          elementType: "geoapify",
+          metadataCount,
+        },
+      ];
+    });
+  });
+}
+</file>
+
+<file path="src/app/api/poi/route.test.ts">
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { mapGeoapifyFeatures } from "./geoapifyMapper";
+
+const resolvePoiName = (tags: Record<string, unknown>) => ({
+  name: typeof tags.name === "string" ? tags.name : "POI",
+  hasExplicitName: typeof tags.name === "string",
+});
+
+describe("mapGeoapifyFeatures", () => {
+  it("maps GeoJSON coordinates and categories to the POI shape", () => {
+    const pois = mapGeoapifyFeatures(
+      {
+        features: [
+          {
+            id: "geo-place-1",
+            properties: {
+              name: "Warung Makan",
+              place_id: "geo-place-1",
+              categories: ["catering.restaurant"],
+            },
+            geometry: {
+              type: "Point",
+              coordinates: [110.392, -7.051],
+            },
+          },
+        ],
+      },
+      resolvePoiName
+    );
+
+    assert.deepEqual(pois.map(({ poi }) => poi), [
+      {
+        id: "geoapify/geo-place-1:food",
+        name: "Warung Makan",
+        category: "food",
+        lat: -7.051,
+        lng: 110.392,
+      },
+    ]);
+  });
+
+  it("only maps stationery results to copyshops when the name indicates printing", () => {
+    const pois = mapGeoapifyFeatures(
+      {
+        features: [
+          {
+            properties: {
+              name: "Fotokopi Maju",
+              categories: ["commercial.stationery"],
+            },
+            geometry: { type: "Point", coordinates: [110.392, -7.051] },
+          },
+          {
+            properties: {
+              name: "Toko Alat Tulis",
+              categories: ["commercial.stationery"],
+            },
+            geometry: { type: "Point", coordinates: [110.393, -7.052] },
+          },
+        ],
+      },
+      resolvePoiName
+    );
+
+    assert.equal(pois.length, 1);
+    assert.equal(pois[0].poi.category, "copyshop");
+    assert.equal(pois[0].poi.name, "Fotokopi Maju");
+  });
+
+  it("rejects malformed Geoapify responses", () => {
+    assert.throws(
+      () => mapGeoapifyFeatures({ elements: [] }, resolvePoiName),
+      { message: "Format data Geoapify tidak valid." }
+    );
+  });
+});
+</file>
+
+<file path="src/components/map/MapLegend.tsx">
+"use client";
+
+import { MapPinned } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { PoiCategory } from "@/types/map";
+import { POI_CATEGORY_CONFIG } from "./poiCategories";
+
+interface MapLegendProps {
+  hasRegularKosts: boolean;
+  hasVerifiedKosts: boolean;
+  hasClusters: boolean;
+  hasDestination: boolean;
+  hasRoute: boolean;
+  hasFallbackRoute?: boolean;
+  hasUserLocation: boolean;
+  poiCategoriesInView: PoiCategory[];
+  hasPoiSelection: boolean;
+  hasSelectedKost: boolean;
+  placement: "top" | "below-filters";
+}
+
+interface LegendEntry {
+  label: string;
+  color: string;
+  icon?: LucideIcon;
+  symbol?: "dot" | "line" | "dashed-line";
+  outlined?: boolean;
+}
+
+export default function MapLegend({
+  hasRegularKosts,
+  hasVerifiedKosts,
+  hasClusters,
+  hasDestination,
+  hasRoute,
+  hasFallbackRoute = false,
+  hasUserLocation,
+  poiCategoriesInView,
+  hasPoiSelection,
+  hasSelectedKost,
+  placement,
+}: MapLegendProps) {
+  const entries: LegendEntry[] = [
+    ...(hasRegularKosts
+      ? [
+          {
+            label: "Kost reguler",
+            color: "#64748B",
+            symbol: "dot" as const,
+            outlined: true,
+          },
+        ]
+      : []),
+    ...(hasVerifiedKosts
+      ? [{ label: "Kost Verified", color: "#047857", symbol: "dot" as const }]
+      : []),
+    ...(hasClusters
+      ? [{ label: "Kelompok kost (klik untuk zoom)", color: "#0F172A", symbol: "dot" as const }]
+      : []),
+    { label: "UNNES", color: "#D97706", symbol: "dot" },
+    ...(hasDestination
+      ? [{ label: "Tujuan", color: "#047857", symbol: "dot" as const }]
+      : []),
+    ...(hasRoute
+      ? [
+          {
+            label: hasFallbackRoute ? "Estimasi rute" : "Rute jalan",
+            color: hasFallbackRoute ? "#D97706" : "#047857",
+            symbol: hasFallbackRoute ? ("dashed-line" as const) : ("line" as const),
+          },
+        ]
+      : []),
+    ...(hasUserLocation
+      ? [{ label: "Lokasi saya", color: "#3B82F6", symbol: "dot" as const }]
+      : []),
+    ...(hasSelectedKost
+      ? POI_CATEGORY_CONFIG.filter(({ category }) =>
+          poiCategoriesInView.includes(category)
+        ).map(({ label, color, icon }) => ({
+          label,
+          color,
+          icon,
+        }))
+      : []),
+  ];
+
+  return (
+    <details
+      className={`pointer-events-auto absolute right-3 z-10 w-52 rounded-xl border border-[#E2E8F0] bg-white/95 text-[#0F172A] shadow-md backdrop-blur-xs ${
+        placement === "below-filters" ? "top-17 lg:top-3" : "top-3"
+      }`}
+    >
+      <summary className="flex min-h-10 list-none cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-xs font-semibold">
+        <span className="inline-flex items-center gap-2">
+          <MapPinned size={15} className="text-[#047857]" aria-hidden="true" />
+          Legenda peta
+        </span>
+        <span className="tabular-nums text-[#64748B]" aria-hidden="true">
+          {entries.length}
+        </span>
+      </summary>
+      <ul className="max-h-56 space-y-2 overflow-y-auto border-t border-[#E2E8F0] px-3 py-2.5 text-xs">
+        {entries.map((entry) => {
+          const Icon = entry.icon;
+          return (
+            <li
+              key={entry.label}
+              className="flex min-h-5 items-center gap-2.5 text-[#475569]"
+            >
+              {Icon ? (
+                <Icon
+                  size={15}
+                  color={entry.color}
+                  aria-hidden="true"
+                  className="shrink-0"
+                />
+              ) : entry.symbol === "dashed-line" ? (
+                <span
+                  className="h-0 w-4 shrink-0 border-t-2 border-dashed"
+                  style={{ borderColor: entry.color }}
+                  aria-hidden="true"
+                />
+              ) : entry.symbol === "line" ? (
+                <span
+                  className="h-0.5 w-4 shrink-0 rounded-full"
+                  style={{ backgroundColor: entry.color }}
+                  aria-hidden="true"
+                />
+              ) : (
+                <span
+                  className="size-3 shrink-0 rounded-full border"
+                  style={{
+                    backgroundColor: entry.outlined ? "#FFFFFF" : entry.color,
+                    borderColor: entry.color,
+                  }}
+                  aria-hidden="true"
+                />
+              )}
+              {entry.label}
+            </li>
+          );
+        })}
+        {!hasSelectedKost && hasPoiSelection && (
+          <li className="border-t border-[#E2E8F0] pt-2 text-[#64748B]">
+            Pilih kost untuk melihat tempat sekitar terdekat.
+          </li>
+        )}
+      </ul>
+    </details>
+  );
+}
+</file>
+
+<file path="src/app/api/poi/route.ts">
+import { unstable_cache } from "next/cache";
+import { NextResponse } from "next/server";
+import { UNNES_MAP_CENTER } from "@/constants/map";
+import { parseCoordinateParam } from "@/app/api/route/routeHelpers";
+import { POI_CATEGORY_LABELS, type MapCoordinate, type PoiCategory } from "@/types/map";
+import {
+  GEOAPIFY_CATEGORIES,
+  mapGeoapifyFeatures,
+  type MappedPoi,
+} from "./geoapifyMapper";
+
+const DEFAULT_SEARCH_RADIUS_METERS = 2_000;
+const MIN_RADIUS_METERS = 300;
+const MAX_RADIUS_METERS = 3_000;
+const OVERPASS_URLS = (
+  process.env.OVERPASS_URLS
+    ?.split(",")
+    .map((endpoint) => endpoint.trim())
+    .filter(Boolean)
+    .join(",") ||
+  "https://overpass.private.coffee/api/interpreter,https://overpass-api.de/api/interpreter"
+)
+  .split(",")
+  .filter(Boolean);
+const GEOAPIFY_API_KEY = process.env.GEOAPIFY_API_KEY?.trim() || null;
+const POI_SOURCE_TIMEOUT_MS = 9_000;
+const GEOAPIFY_PLACES_URL = "https://api.geoapify.com/v2/places";
+const POI_CACHE_SECONDS = 60 * 60 * 24;
+const USER_AGENT = "KlikKost/1.0 (https://github.com/r00nm4/Klikkost)";
+const SUCCESS_CACHE_CONTROL =
+  "public, max-age=0, s-maxage=86400, stale-while-revalidate=3600";
+const ERROR_CACHE_CONTROL = "no-store";
+
+const POI_TAGS: { key: "shop" | "amenity"; value: string; category: PoiCategory }[] = [
+  { key: "shop", value: "laundry", category: "laundry" },
+  { key: "shop", value: "car_repair", category: "repair" },
+  { key: "shop", value: "motorcycle_repair", category: "repair" },
+  { key: "amenity", value: "restaurant", category: "food" },
+  { key: "amenity", value: "cafe", category: "food" },
+  { key: "amenity", value: "fast_food", category: "food" },
+  { key: "amenity", value: "food_court", category: "food" },
+  { key: "shop", value: "convenience", category: "convenience" },
+  { key: "shop", value: "supermarket", category: "convenience" },
+  { key: "shop", value: "copyshop", category: "copyshop" },
+  { key: "amenity", value: "atm", category: "atm" },
+  { key: "amenity", value: "bank", category: "atm" },
+  { key: "amenity", value: "pharmacy", category: "pharmacy" },
+  { key: "amenity", value: "place_of_worship", category: "worship" },
+];
+
+const POI_DEDUPE_RADIUS_METERS = 25;
+const METERS_PER_DEGREE = 111_320;
+const LONGITUDE_SCALE = Math.cos((UNNES_MAP_CENTER.lat * Math.PI) / 180);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getTagText(tags: Record<string, unknown>, key: string) {
+  const value = tags[key];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function getPoiName(tags: Record<string, unknown>, category: PoiCategory) {
+  const name = getTagText(tags, "name");
+  if (name) return { name, hasExplicitName: true };
+
+  if (category === "atm") {
+    const organization = getTagText(tags, "operator") ?? getTagText(tags, "brand");
+    if (organization) {
+      return {
+        name: /\batm\b/i.test(organization) ? organization : `ATM ${organization}`,
+        hasExplicitName: false,
+      };
+    }
+  }
+
+  return {
+    name:
+      getTagText(tags, "brand") ??
+      getTagText(tags, "operator") ??
+      POI_CATEGORY_LABELS[category],
+    hasExplicitName: false,
+  };
+}
+
+function buildBoundingBox(center: MapCoordinate, radiusMeters: number) {
+  const latitudeDelta = radiusMeters / 111_320;
+  const longitudeDelta =
+    radiusMeters /
+    (111_320 * Math.cos((center.lat * Math.PI) / 180));
+  return {
+    south: center.lat - latitudeDelta,
+    west: center.lng - longitudeDelta,
+    north: center.lat + latitudeDelta,
+    east: center.lng + longitudeDelta,
+  };
+}
+
+function buildOverpassQuery(center: MapCoordinate, radiusMeters: number) {
+  const bounds = buildBoundingBox(center, radiusMeters);
+  const bbox = `${bounds.south},${bounds.west},${bounds.north},${bounds.east}`;
+  const selectors = POI_TAGS.map(
+    ({ key, value }) => `nwr["${key}"="${value}"](${bbox});`
+  );
+
+  return `[out:json][timeout:25];\n(\n${selectors.join("\n")}\n);\nout center tags;`;
+}
+
+function getDistanceMeters(
+  first: MappedPoi["poi"],
+  second: MappedPoi["poi"]
+) {
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const latitudeDelta = toRadians(second.lat - first.lat);
+  const longitudeDelta = toRadians(second.lng - first.lng);
+  const firstLatitude = toRadians(first.lat);
+  const secondLatitude = toRadians(second.lat);
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(firstLatitude) *
+      Math.cos(secondLatitude) *
+      Math.sin(longitudeDelta / 2) ** 2;
+
+  return (
+    6_371_000 *
+    2 *
+    Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine))
+  );
+}
+
+function normalizePoiName(name: string) {
+  return name.trim().toLowerCase();
+}
+
+function isGenericPoiName(poi: MappedPoi["poi"]) {
+  const normalizedName = normalizePoiName(poi.name);
+  return (
+    normalizedName === normalizePoiName(POI_CATEGORY_LABELS[poi.category]) ||
+    normalizedName === poi.category ||
+    (poi.category === "atm" && normalizedName === "atm")
+  );
+}
+
+function comparePoiCompleteness(first: MappedPoi, second: MappedPoi) {
+  if (first.hasExplicitName !== second.hasExplicitName) {
+    return first.hasExplicitName ? -1 : 1;
+  }
+
+  const elementPriority = (elementType: string) =>
+    elementType === "way" ? 2 : elementType === "relation" ? 1 : 0;
+  const priorityDifference =
+    elementPriority(second.elementType) - elementPriority(first.elementType);
+  if (priorityDifference !== 0) return priorityDifference;
+
+  const metadataDifference = second.metadataCount - first.metadataCount;
+  return metadataDifference || first.poi.id.localeCompare(second.poi.id);
+}
+
+function deduplicatePois(candidates: MappedPoi[]) {
+  const sortedCandidates = [...candidates].sort(comparePoiCompleteness);
+  const retained: MappedPoi[] = [];
+  const spatialBuckets = new Map<string, MappedPoi[]>();
+
+  for (const candidate of sortedCandidates) {
+    const { poi } = candidate;
+    const x = Math.floor(
+      (poi.lng * METERS_PER_DEGREE * LONGITUDE_SCALE) /
+        POI_DEDUPE_RADIUS_METERS
+    );
+    const y = Math.floor(
+      (poi.lat * METERS_PER_DEGREE) / POI_DEDUPE_RADIUS_METERS
+    );
+    const name = normalizePoiName(poi.name);
+    let duplicateFound = false;
+
+    for (let xOffset = -1; xOffset <= 1 && !duplicateFound; xOffset += 1) {
+      for (let yOffset = -1; yOffset <= 1 && !duplicateFound; yOffset += 1) {
+        const bucket = spatialBuckets.get(
+          `${poi.category}:${x + xOffset}:${y + yOffset}`
+        );
+        duplicateFound = bucket?.some((existing) => {
+          if (
+            getDistanceMeters(poi, existing.poi) > POI_DEDUPE_RADIUS_METERS
+          ) {
+            return false;
+          }
+          return (
+            name === normalizePoiName(existing.poi.name) ||
+            isGenericPoiName(poi) ||
+            isGenericPoiName(existing.poi)
+          );
+        }) ?? false;
+      }
+    }
+
+    if (duplicateFound) continue;
+
+    const bucketKey = `${poi.category}:${x}:${y}`;
+    const bucket = spatialBuckets.get(bucketKey) ?? [];
+    bucket.push(candidate);
+    spatialBuckets.set(bucketKey, bucket);
+    retained.push(candidate);
+  }
+
+  return retained.map(({ poi }) => poi);
+}
+
+function mapOverpassElements(payload: unknown) {
+  if (!isRecord(payload) || !Array.isArray(payload.elements)) {
+    throw new Error("Format data Overpass tidak valid.");
+  }
+
+  const candidates = payload.elements.flatMap((element: unknown) => {
+    if (!isRecord(element) || !isRecord(element.tags)) return [];
+    const tags = element.tags;
+    const matchingCategories = [
+      ...new Set(
+        POI_TAGS.filter(({ key, value }) => tags[key] === value).map(
+          ({ category }) => category
+        )
+      )
+    ];
+    if (!matchingCategories.length || typeof element.id !== "number") return [];
+
+    const center = isRecord(element.center) ? element.center : null;
+    const lat = typeof element.lat === "number" ? element.lat : center?.lat;
+    const lng = typeof element.lon === "number" ? element.lon : center?.lon;
+    if (
+      typeof lat !== "number" ||
+      !Number.isFinite(lat) ||
+      typeof lng !== "number" ||
+      !Number.isFinite(lng)
+    ) {
+      return [];
+    }
+
+    const elementType =
+      typeof element.type === "string" ? element.type : "osm";
+    const metadataCount = Object.values(tags).filter(
+      (value) => value !== null && value !== undefined && String(value).trim()
+    ).length;
+
+    return matchingCategories.map((category) => {
+      const { name, hasExplicitName } = getPoiName(tags, category);
+      return {
+        poi: {
+          id: `${elementType}/${element.id}:${category}`,
+          name,
+          category,
+          lat,
+          lng,
+        },
+        hasExplicitName,
+        elementType,
+        metadataCount,
+      };
+    });
+  });
+
+  return deduplicatePois(candidates);
+}
+
+class OverpassAttemptError extends Error {
+  constructor(
+    readonly endpoint: string,
+    readonly reason: string,
+    readonly retryable: boolean
+  ) {
+    super(reason);
+    this.name = "OverpassAttemptError";
+  }
+}
+
+function getErrorReason(error: unknown, timedOut: boolean) {
+  if (timedOut) return `timeout setelah ${POI_SOURCE_TIMEOUT_MS} ms`;
+  if (error instanceof Error) return `${error.name}: ${error.message}`;
+  return "kesalahan tidak diketahui";
+}
+
+async function fetchPoisFromEndpoint(
+  endpoint: string,
+  center: MapCoordinate,
+  radiusMeters: number
+) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, POI_SOURCE_TIMEOUT_MS);
+
+  try {
+    const url = new URL(endpoint);
+    url.searchParams.set("data", buildOverpassQuery(center, radiusMeters));
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": USER_AGENT,
+      },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const retryable = response.status === 429 || response.status >= 500;
+      throw new OverpassAttemptError(
+        endpoint,
+        `HTTP ${response.status}`,
+        retryable
+      );
+    }
+
+    return mapOverpassElements(await response.json());
+  } catch (error) {
+    if (error instanceof OverpassAttemptError) throw error;
+    throw new OverpassAttemptError(
+      endpoint,
+      getErrorReason(error, timedOut),
+      true
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function fetchPoisFromEndpoints(
+  endpoints: string[],
+  center: MapCoordinate,
+  radiusMeters: number
+) {
+  let lastError: OverpassAttemptError | null = null;
+
+  for (const endpoint of endpoints) {
+    try {
+      return await fetchPoisFromEndpoint(endpoint, center, radiusMeters);
+    } catch (error) {
+      if (!(error instanceof OverpassAttemptError)) throw error;
+
+      lastError = error;
+      console.warn(
+        `[POI] Overpass ${error.endpoint} gagal (${error.reason})${
+          error.retryable ? "; mencoba endpoint berikutnya." : "."
+        }`
+      );
+      if (!error.retryable) throw error;
+    }
+  }
+
+  if (!lastError) {
+    console.error("[POI] Tidak ada endpoint Overpass yang dikonfigurasi.");
+    throw new Error("Daftar endpoint Overpass kosong.");
+  }
+  throw lastError;
+}
+
+class GeoapifyAttemptError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+    this.name = "GeoapifyAttemptError";
+  }
+}
+
+async function fetchPoisFromGeoapify(
+  apiKey: string,
+  center: MapCoordinate,
+  radiusMeters: number
+) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, POI_SOURCE_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(GEOAPIFY_PLACES_URL, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        categories: GEOAPIFY_CATEGORIES,
+        filter: {
+          type: "circle",
+          lon: center.lng,
+          lat: center.lat,
+          radius: radiusMeters,
+        },
+        limit: 500,
+      }),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new GeoapifyAttemptError(`HTTP ${response.status}`);
+    }
+
+    return deduplicatePois(
+      mapGeoapifyFeatures(await response.json(), getPoiName)
+    );
+  } catch (error) {
+    if (error instanceof GeoapifyAttemptError) throw error;
+    throw new GeoapifyAttemptError(getErrorReason(error, timedOut));
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function fetchPoisWithFallback(
+  useGeoapify: boolean,
+  centerLat: number,
+  centerLng: number,
+  radiusMeters: number
+) {
+  const center = { lat: centerLat, lng: centerLng };
+  if (useGeoapify && GEOAPIFY_API_KEY) {
+    try {
+      return await fetchPoisFromGeoapify(GEOAPIFY_API_KEY, center, radiusMeters);
+    } catch (error) {
+      if (!(error instanceof GeoapifyAttemptError)) throw error;
+      console.warn(
+        `[POI] Geoapify gagal (${error.reason}); mencoba endpoint Overpass.`
+      );
+    }
+  } else {
+    console.warn(
+      "[POI] GEOAPIFY_API_KEY belum dikonfigurasi; menggunakan endpoint Overpass."
+    );
+  }
+
+  return fetchPoisFromEndpoints(OVERPASS_URLS, center, radiusMeters);
+}
+
+const getCachedPois = unstable_cache(
+  async (
+    useGeoapify: boolean,
+    centerLat: number,
+    centerLng: number,
+    radiusMeters: number
+  ) => fetchPoisWithFallback(useGeoapify, centerLat, centerLng, radiusMeters),
+  ["unnes-pois-v3"],
+  { revalidate: POI_CACHE_SECONDS }
+);
+
+function parseRadiusParam(raw: string | null) {
+  if (!raw) return DEFAULT_SEARCH_RADIUS_METERS;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return DEFAULT_SEARCH_RADIUS_METERS;
+  return Math.min(
+    MAX_RADIUS_METERS,
+    Math.max(MIN_RADIUS_METERS, Math.round(parsed))
+  );
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const customLat = searchParams.get("lat");
+  const customLng = searchParams.get("lng");
+  const customCoord =
+    customLat && customLng
+      ? parseCoordinateParam(`${customLat},${customLng}`)
+      : null;
+
+  const centerLat = customCoord
+    ? Number(customCoord.lat.toFixed(3))
+    : UNNES_MAP_CENTER.lat;
+  const centerLng = customCoord
+    ? Number(customCoord.lng.toFixed(3))
+    : UNNES_MAP_CENTER.lng;
+  const radiusMeters = parseRadiusParam(searchParams.get("radius"));
+
+  try {
+    const pois = await getCachedPois(
+      Boolean(GEOAPIFY_API_KEY),
+      centerLat,
+      centerLng,
+      radiusMeters
+    );
+    return NextResponse.json(
+      { pois },
+      { headers: { "Cache-Control": SUCCESS_CACHE_CONTROL } }
+    );
+  } catch (error) {
+    if (!(error instanceof OverpassAttemptError)) {
+      console.error(
+        `[POI] Gagal memuat data tempat sekitar (${getErrorReason(error, false)}).`
+      );
+    }
+    return NextResponse.json(
+      {
+        message:
+          "Data tempat sekitar tidak dapat dimuat saat ini. Silakan coba lagi beberapa saat.",
+      },
+      { status: 503, headers: { "Cache-Control": ERROR_CACHE_CONTROL } }
+    );
+  }
+}
+</file>
+
+<file path="src/components/map/poiCategories.ts">
+import {
+  Banknote,
+  Cross,
+  Copy,
+  Landmark,
+  Store,
+  Utensils,
+  WashingMachine,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+import type { PoiCategory } from "@/types/map";
+
+export const POI_CATEGORY_CONFIG: {
+  category: PoiCategory;
+  label: string;
+  color: string;
+  icon: LucideIcon;
+}[] = [
+  { category: "laundry", label: "Laundry", color: "#7C3AED", icon: WashingMachine },
+  { category: "repair", label: "Bengkel", color: "#B45309", icon: Wrench },
+  { category: "food", label: "Tempat makan", color: "#EA580C", icon: Utensils },
+  { category: "convenience", label: "Minimarket", color: "#0891B2", icon: Store },
+  { category: "copyshop", label: "Fotokopi", color: "#2563EB", icon: Copy },
+  { category: "atm", label: "ATM & Bank", color: "#047857", icon: Banknote },
+  { category: "pharmacy", label: "Apotek", color: "#BE123C", icon: Cross },
+  { category: "worship", label: "Masjid/Mushola", color: "#334155", icon: Landmark },
+];
+</file>
+
+<file path="src/components/map/RoutePlannerPanel.tsx">
+"use client";
+
+import {
+  ExternalLink,
+  LocateFixed,
+  MapPin,
+  Navigation,
+  RefreshCw,
+  Square,
+} from "lucide-react";
+import type { CampusLandmarkOption } from "@/types/map";
+import type { useRoutePlanner } from "@/hooks/useRoutePlanner";
+
+type RoutePlannerState = ReturnType<typeof useRoutePlanner>;
+
+function formatDistance(meters: number) {
+  return meters >= 1_000
+    ? `${(meters / 1_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} km`
+    : `${Math.round(meters).toLocaleString("id-ID")} m`;
+}
+
+function formatDuration(seconds: number) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `± ${minutes} menit`;
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return remainingMinutes ? `± ${hours} jam ${remainingMinutes} menit` : `± ${hours} jam`;
+}
+
+export default function RoutePlannerPanel({
+  kostName,
+  landmarks,
+  planner,
+}: {
+  kostName: string;
+  landmarks: CampusLandmarkOption[];
+  planner: RoutePlannerState;
+}) {
+  return (
+    <section className="rounded-xl border border-[#E2E8F0] bg-white p-4">
+      <div className="flex items-center gap-2">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ECFDF5] text-[#047857]">
+          <Navigation size={16} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-heading text-sm font-bold text-[#0F172A]">Rute ke kampus</h2>
+          <p className="truncate text-xs text-[#64748B]">
+            Dari {planner.originMode === "location" ? "lokasi saya" : kostName}
+          </p>
+        </div>
+      </div>
+
+      <label className="mt-3 block">
+        <span className="mb-1.5 block text-xs font-semibold text-[#475569]">Tujuan kampus</span>
+        <select
+          value={planner.destinationId}
+          onChange={(event) => planner.setDestinationId(event.target.value)}
+          disabled={!landmarks.length}
+          className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none focus:border-[#047857] disabled:bg-slate-50"
+        >
+          {!landmarks.length && <option value="">Tujuan kampus belum tersedia</option>}
+          {landmarks.map((landmark) => (
+            <option key={landmark.id} value={landmark.id}>{landmark.name}</option>
+          ))}
+        </select>
+      </label>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => planner.setMode("foot")}
+          aria-pressed={planner.mode === "foot"}
+          className={`min-h-9 rounded-lg border px-2 text-xs font-semibold ${
+            planner.mode === "foot"
+              ? "border-[#047857] bg-[#ECFDF5] text-[#047857]"
+              : "border-[#E2E8F0] bg-white text-[#475569]"
+          }`}
+        >
+          Jalan kaki
+        </button>
+        <button
+          type="button"
+          onClick={() => planner.setMode("motor")}
+          aria-pressed={planner.mode === "motor"}
+          className={`min-h-9 rounded-lg border px-2 text-xs font-semibold ${
+            planner.mode === "motor"
+              ? "border-[#047857] bg-[#ECFDF5] text-[#047857]"
+              : "border-[#E2E8F0] bg-white text-[#475569]"
+          }`}
+        >
+          Motor
+        </button>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        {planner.originMode === "kost" ? (
+          <button
+            type="button"
+            onClick={() => planner.setOriginMode("location")}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-2.5 text-xs font-semibold text-[#475569] hover:border-[#047857] hover:text-[#047857]"
+          >
+            <LocateFixed size={14} /> Dari lokasi saya
+          </button>
+        ) : (
+          <span className="inline-flex min-h-9 items-center gap-1.5 px-2 text-xs font-semibold text-[#1D4ED8]">
+            <LocateFixed size={14} /> Dari lokasi saya
+          </span>
+        )}
+        {planner.originMode === "location" && (
+          <button
+            type="button"
+            onClick={() => planner.setOriginMode("kost")}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#64748B] hover:bg-slate-50"
+          >
+            <Square size={12} /> Berhenti
+          </button>
+        )}
+      </div>
+
+      {planner.originMode === "location" && !planner.userLocation && !planner.locationError && (
+        <p role="status" className="mt-3 text-xs text-[#64748B]">Mencari lokasi GPS...</p>
+      )}
+      {planner.locationError && (
+        <div role="status" className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <span>{planner.locationError}</span>
+          <button
+            type="button"
+            onClick={planner.retryLocation}
+            className="inline-flex shrink-0 items-center gap-1 font-semibold underline"
+          >
+            <RefreshCw size={12} /> Coba lagi
+          </button>
+        </div>
+      )}
+
+      {planner.routeStatus === "loading" && (
+        <p role="status" className="mt-3 text-xs text-[#64748B]">Menghitung rute mengikuti jalan...</p>
+      )}
+      {planner.routeStatus === "ready" && planner.route && (
+        <div
+          className={`mt-3 rounded-lg px-3 py-2 ${
+            planner.route.isFallback ? "bg-amber-50" : "bg-[#ECFDF5]"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <p
+              className={`text-xs font-semibold tabular-nums ${
+                planner.route.isFallback ? "text-amber-900" : "text-[#047857]"
+              }`}
+            >
+              {formatDistance(planner.route.distanceMeters)}
+            </p>
+            <p
+              className={`text-xs font-semibold tabular-nums ${
+                planner.route.isFallback ? "text-amber-900" : "text-[#047857]"
+              }`}
+            >
+              {formatDuration(planner.route.durationSeconds)}
+            </p>
+          </div>
+          {planner.route.isFallback && (
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-amber-800">
+              <span>Estimasi jarak (layanan rute jalan sedang sibuk).</span>
+              <button
+                type="button"
+                onClick={planner.retryRoute}
+                className="inline-flex shrink-0 items-center gap-1 font-semibold underline"
+              >
+                <RefreshCw size={11} /> Coba lagi
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {planner.routeError && !planner.route && (
+        <div role="status" className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
+          <span>{planner.routeError}</span>
+          <button
+            type="button"
+            onClick={planner.retryRoute}
+            className="inline-flex shrink-0 items-center gap-1 font-semibold underline"
+          >
+            <RefreshCw size={12} /> Coba lagi
+          </button>
+        </div>
+      )}
+
+      {planner.googleMapsUrl && (
+        <a
+          href={planner.googleMapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-[#047857] hover:text-[#065F46]"
+        >
+          <MapPin size={14} /> Buka navigasi di Google Maps <ExternalLink size={12} />
+        </a>
+      )}
+    </section>
+  );
+}
+</file>
+
+<file path="src/constants/map.ts">
+export const UNNES_MAP_CENTER = {
+  lat: -7.0505,
+  lng: 110.393,
+} as const;
+</file>
+
+<file path="src/hooks/useRoutePlanner.ts">
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { CampusLandmarkOption, MapCoordinate } from "@/types/map";
+import {
+  buildFallbackRoute,
+  distanceBetweenMeters,
+  isCoordinatePair,
+  isRecord,
+  type RoadRoute,
+  type TravelMode,
+} from "@/app/api/route/routeHelpers";
+
+export type { RoadRoute, TravelMode };
+
+type RouteStatus = "idle" | "loading" | "ready" | "error";
+
+interface RouteResult {
+  route: RoadRoute | null;
+  status: RouteStatus;
+  error: string;
+}
+
+interface SavedRouteResult extends RouteResult {
+  key: string;
+}
+
+function isMapCoordinate(value: unknown): value is MapCoordinate {
+  return (
+    isRecord(value) &&
+    typeof value.lat === "number" &&
+    Number.isFinite(value.lat) &&
+    typeof value.lng === "number" &&
+    Number.isFinite(value.lng)
+  );
+}
+
+function parseProxyRoutePayload(payload: unknown): RoadRoute {
+  if (!isRecord(payload) || !isRecord(payload.route)) {
+    throw new Error("Format respons rute tidak valid.");
+  }
+
+  const rawRoute = payload.route;
+  const positions = rawRoute.positions;
+  const distanceMeters = rawRoute.distanceMeters;
+  const durationSeconds = rawRoute.durationSeconds;
+  const isFallback = rawRoute.isFallback === true;
+
+  if (
+    !Array.isArray(positions) ||
+    positions.length === 0 ||
+    !positions.every(isMapCoordinate) ||
+    typeof distanceMeters !== "number" ||
+    !Number.isFinite(distanceMeters) ||
+    typeof durationSeconds !== "number" ||
+    !Number.isFinite(durationSeconds)
+  ) {
+    throw new Error("Data geometri rute tidak lengkap.");
+  }
+
+  return {
+    positions,
+    distanceMeters,
+    durationSeconds,
+    isFallback,
+  };
+}
+
+async function fetchDirectOsrmRoute(
+  baseUrl: string,
+  origin: MapCoordinate,
+  destination: MapCoordinate,
+  signal: AbortSignal
+): Promise<RoadRoute> {
+  const coordinates = `${origin.lng},${origin.lat};${destination.lng},${destination.lat}`;
+  const url = new URL(`${baseUrl.replace(/\/+$/, "")}/${coordinates}`);
+  url.searchParams.set("overview", "full");
+  url.searchParams.set("geometries", "geojson");
+  url.searchParams.set("steps", "false");
+
+  const response = await fetch(url, { signal, cache: "no-store" });
+  if (!response.ok) throw new Error("Layanan rute tidak dapat dijangkau.");
+
+  const payload: unknown = await response.json();
+  if (!isRecord(payload) || payload.code !== "Ok" || !Array.isArray(payload.routes)) {
+    throw new Error("Rute untuk tujuan ini tidak tersedia.");
+  }
+
+  const firstRoute = payload.routes[0];
+  if (!isRecord(firstRoute) || !isRecord(firstRoute.geometry)) {
+    throw new Error("Layanan rute mengirim data yang tidak lengkap.");
+  }
+
+  const points = firstRoute.geometry.coordinates;
+  const distanceMeters = firstRoute.distance;
+  const durationSeconds = firstRoute.duration;
+  if (
+    !Array.isArray(points) ||
+    !points.every(isCoordinatePair) ||
+    typeof distanceMeters !== "number" ||
+    !Number.isFinite(distanceMeters) ||
+    typeof durationSeconds !== "number" ||
+    !Number.isFinite(durationSeconds)
+  ) {
+    throw new Error("Layanan rute mengirim geometri yang tidak valid.");
+  }
+
+  return {
+    positions: points.map(([lng, lat]) => ({ lat, lng })),
+    distanceMeters,
+    durationSeconds,
+    isFallback: false,
+  };
+}
+
+async function fetchRoadRoute(
+  origin: MapCoordinate,
+  destination: MapCoordinate,
+  mode: TravelMode,
+  signal: AbortSignal
+): Promise<RoadRoute> {
+  const proxyUrl = new URL("/api/route", window.location.origin);
+  proxyUrl.searchParams.set("origin", `${origin.lat},${origin.lng}`);
+  proxyUrl.searchParams.set("destination", `${destination.lat},${destination.lng}`);
+  proxyUrl.searchParams.set("mode", mode);
+
+  try {
+    const response = await fetch(proxyUrl, { signal, cache: "no-store" });
+    if (response.ok) {
+      return parseProxyRoutePayload(await response.json());
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+
+  const customBaseUrl =
+    mode === "foot"
+      ? process.env.NEXT_PUBLIC_ROUTING_FOOT_URL
+      : process.env.NEXT_PUBLIC_ROUTING_MOTOR_URL;
+
+  if (customBaseUrl) {
+    try {
+      return await fetchDirectOsrmRoute(customBaseUrl, origin, destination, signal);
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+  }
+
+  return buildFallbackRoute(origin, destination, mode);
+}
+
+function useRoadRoute(
+  origin: MapCoordinate | null,
+  destination: MapCoordinate | null,
+  mode: TravelMode
+): RouteResult & { retry: () => void } {
+  const [savedResult, setSavedResult] = useState<SavedRouteResult | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
+
+  const originLat = origin?.lat;
+  const originLng = origin?.lng;
+  const destinationLat = destination?.lat;
+  const destinationLng = destination?.lng;
+
+  const requestKey =
+    originLat !== undefined &&
+    originLng !== undefined &&
+    destinationLat !== undefined &&
+    destinationLng !== undefined
+      ? `${mode}:${originLat.toFixed(5)},${originLng.toFixed(5)};${destinationLat.toFixed(5)},${destinationLng.toFixed(5)}#${retryToken}`
+      : null;
+
+  const retry = useCallback(() => {
+    setRetryToken((token) => token + 1);
+  }, []);
+
+  useEffect(() => {
+    if (
+      !requestKey ||
+      originLat === undefined ||
+      originLng === undefined ||
+      destinationLat === undefined ||
+      destinationLng === undefined
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const originPoint = { lat: originLat, lng: originLng };
+    const destinationPoint = { lat: destinationLat, lng: destinationLng };
+
+    void fetchRoadRoute(originPoint, destinationPoint, mode, controller.signal)
+      .then((route) => {
+        if (!controller.signal.aborted) {
+          setSavedResult({ key: requestKey, route, status: "ready", error: "" });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setSavedResult({
+            key: requestKey,
+            route: buildFallbackRoute(originPoint, destinationPoint, mode),
+            status: "ready",
+            error:
+              error instanceof Error
+                ? error.message
+                : "Layanan rute tidak dapat dijangkau.",
+          });
+        }
+      });
+
+    return () => controller.abort();
+  }, [destinationLat, destinationLng, mode, originLat, originLng, requestKey]);
+
+  if (!origin || !destination) {
+    return { route: null, status: "idle", error: "", retry };
+  }
+  if (!savedResult || savedResult.key !== requestKey) {
+    return { route: null, status: "loading", error: "", retry };
+  }
+  return { ...savedResult, retry };
+}
+
+interface UserLocationState {
+  enabled: boolean;
+  position: MapCoordinate | null;
+  error: string;
+}
+
+function useUserLocation(enabled: boolean) {
+  const [retryToken, setRetryToken] = useState(0);
+  const [locationState, setLocationState] = useState<UserLocationState>({
+    enabled: false,
+    position: null,
+    error: "",
+  });
+
+  const retryLocation = useCallback(() => {
+    setLocationState((current) => ({ ...current, error: "" }));
+    setRetryToken((token) => token + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || typeof navigator === "undefined" || !navigator.geolocation) {
+      return;
+    }
+
+    let watchId: number | null = null;
+    let previousAccepted: { position: MapCoordinate; timestamp: number } | null =
+      null;
+
+    watchId = navigator.geolocation.watchPosition(
+      (result) => {
+        const nextPosition = {
+          lat: result.coords.latitude,
+          lng: result.coords.longitude,
+        };
+        const now = Date.now();
+        const movedEnough =
+          !previousAccepted ||
+          distanceBetweenMeters(previousAccepted.position, nextPosition) > 30;
+        const waitedLongEnough =
+          !previousAccepted || now - previousAccepted.timestamp >= 5_000;
+
+        if (movedEnough && waitedLongEnough) {
+          previousAccepted = { position: nextPosition, timestamp: now };
+          setLocationState({
+            enabled: true,
+            position: nextPosition,
+            error: "",
+          });
+        }
+      },
+      (geolocationError) => {
+        const message =
+          geolocationError.code === geolocationError.PERMISSION_DENIED
+            ? "Izin lokasi ditolak. Aktifkan izin lokasi atau gunakan titik kost."
+            : geolocationError.code === geolocationError.POSITION_UNAVAILABLE
+              ? "Lokasi GPS tidak tersedia saat ini."
+              : "Waktu mencari lokasi habis. Coba lagi.";
+        setLocationState((current) => ({
+          enabled: true,
+          position: current.position,
+          error: message,
+        }));
+        if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      },
+      { enableHighAccuracy: true, maximumAge: 10_000, timeout: 15_000 }
+    );
+
+    return () => {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    };
+  }, [enabled, retryToken]);
+
+  const unsupportedError =
+    enabled &&
+    typeof navigator !== "undefined" &&
+    !navigator.geolocation
+      ? "Perangkat ini tidak mendukung lokasi GPS."
+      : "";
+
+  return {
+    position:
+      enabled && locationState.enabled ? locationState.position : null,
+    error:
+      enabled && locationState.enabled
+        ? locationState.error
+        : unsupportedError,
+    retryLocation,
+  };
+}
+
+export function useRoutePlanner(
+  kost: MapCoordinate | null,
+  landmarks: CampusLandmarkOption[]
+) {
+  const defaultLandmark =
+    landmarks.find((landmark) => landmark.code === "GERBANG_UTAMA") ??
+    landmarks[0];
+  const [destinationId, setDestinationId] = useState(defaultLandmark?.id ?? "");
+  const [mode, setMode] = useState<TravelMode>("foot");
+  const [originMode, setOriginMode] = useState<"kost" | "location">("kost");
+
+  const effectiveDestinationId = landmarks.some(
+    (landmark) => landmark.id === destinationId
+  )
+    ? destinationId
+    : defaultLandmark?.id ?? "";
+
+  const selectedLandmark = useMemo(
+    () =>
+      landmarks.find((landmark) => landmark.id === effectiveDestinationId) ??
+      null,
+    [effectiveDestinationId, landmarks]
+  );
+
+  const location = useUserLocation(originMode === "location");
+  const origin = originMode === "location" ? location.position : kost;
+  const destination = useMemo(
+    () =>
+      selectedLandmark
+        ? { lat: selectedLandmark.lat, lng: selectedLandmark.lng }
+        : null,
+    [selectedLandmark]
+  );
+
+  const routing = useRoadRoute(origin, destination, mode);
+  const fallbackOrigin = origin ?? kost;
+  let googleMapsUrl = "";
+  if (fallbackOrigin && destination) {
+    const url = new URL("https://www.google.com/maps/dir/");
+    url.searchParams.set("api", "1");
+    url.searchParams.set(
+      "origin",
+      `${fallbackOrigin.lat},${fallbackOrigin.lng}`
+    );
+    url.searchParams.set("destination", `${destination.lat},${destination.lng}`);
+    url.searchParams.set("travelmode", mode === "foot" ? "walking" : "driving");
+    googleMapsUrl = url.toString();
+  }
+
+  return {
+    destinationId: effectiveDestinationId,
+    setDestinationId,
+    selectedLandmark,
+    mode,
+    setMode,
+    originMode,
+    setOriginMode,
+    origin,
+    userLocation: location.position,
+    locationError: location.error,
+    retryLocation: location.retryLocation,
+    route: routing.route,
+    routeStatus: routing.status,
+    routeError: routing.error,
+    retryRoute: routing.retry,
+    googleMapsUrl,
+  };
+}
+</file>
+
+<file path="src/types/map.ts">
+export interface MapCoordinate {
+  lat: number;
+  lng: number;
+}
+
+export interface CampusLandmarkOption extends MapCoordinate {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export type PoiCategory =
+  | "laundry"
+  | "repair"
+  | "food"
+  | "convenience"
+  | "copyshop"
+  | "atm"
+  | "pharmacy"
+  | "worship";
+
+export interface MapPoi extends MapCoordinate {
+  id: string;
+  category: PoiCategory;
+  name: string;
+  distanceMeters?: number;
+}
+
+export const POI_CATEGORY_LABELS: Record<PoiCategory, string> = {
+  laundry: "Laundry",
+  repair: "Bengkel",
+  food: "Tempat makan",
+  convenience: "Minimarket",
+  copyshop: "Fotokopi",
+  atm: "ATM & Bank",
+  pharmacy: "Apotek",
+  worship: "Masjid/Mushola",
+};
+</file>
+
+<file path="src/store/filterStore.ts">
+"use client";
+
+import { create } from "zustand";
+
+export type TierFilter = "Semua" | "VERIFIED" | "REGULAR";
+
+interface FilterState {
+  search: string;
+  tipe: string[];
+  fasilitas: string[];
+  fakultas: string;
+  minHarga: number;
+  maxHarga: number;
+  verified: TierFilter;
+  onlyAvailable: boolean;
+  quick: string;
+  sort: string;
+
+  setSearch: (value: string) => void;
+  setTipe: (value: string) => void;
+  setSingleTipe: (value: string) => void;
+  setFasilitas: (value: string) => void;
+  setFakultas: (value: string) => void;
+  setMinHarga: (value: number) => void;
+  setMaxHarga: (value: number) => void;
+  setVerified: (value: TierFilter) => void;
+  setOnlyAvailable: (value: boolean) => void;
+  setQuick: (value: string) => void;
+  setSort: (value: string) => void;
+  reset: () => void;
+}
+
+const initialState = {
+  search: "",
+  tipe: [] as string[],
+  fasilitas: [] as string[],
+  fakultas: "Semua",
+  minHarga: 0,
+  maxHarga: 2000000,
+  verified: "Semua" as TierFilter,
+  onlyAvailable: false,
+  quick: "Semua",
+  sort: "Prioritas Verified",
+};
+
+export const useFilterStore = create<FilterState>((set) => ({
+  ...initialState,
+
+  setSearch: (search) => set({ search }),
+
+  setTipe: (tipe) =>
+    set((state) => ({
+      tipe: state.tipe.includes(tipe)
+        ? state.tipe.filter((item) => item !== tipe)
+        : [...state.tipe, tipe],
+    })),
+
+  setSingleTipe: (value) =>
+    set({ tipe: value === "Semua" ? [] : [value] }),
+
+  setFasilitas: (fasilitas) =>
+    set((state) => ({
+      fasilitas: state.fasilitas.includes(fasilitas)
+        ? state.fasilitas.filter((item) => item !== fasilitas)
+        : [...state.fasilitas, fasilitas],
+    })),
+
+  setFakultas: (fakultas) => set({ fakultas }),
+  setMinHarga: (minHarga) => set({ minHarga }),
+  setMaxHarga: (maxHarga) => set({ maxHarga }),
+  setVerified: (verified) => set({ verified }),
+  setOnlyAvailable: (onlyAvailable) => set({ onlyAvailable }),
+  setQuick: (quick) => set({ quick }),
+  setSort: (sort) => set({ sort }),
+
+  reset: () => set(initialState),
+}));
+</file>
+
+<file path="src/app/peta/page.tsx">
+import PetaClient from "./PetaClient";
+import { getCampusLandmarks, getKosts } from "@/lib/kostRepository";
+
+export const dynamic = "force-dynamic";
+
+export default async function PetaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ kost?: string }>;
+}) {
+  const [{ kost: kostParam }, kostData, landmarks] = await Promise.all([
+    searchParams,
+    getKosts(),
+    getCampusLandmarks(),
+  ]);
+
+  const initialSelectedId = kostParam
+    ? kostData.find((item) => item.id === kostParam || item.slug === kostParam)
+        ?.id
+    : undefined;
+
+  return (
+    <PetaClient
+      kostData={kostData}
+      landmarks={landmarks}
+      initialSelectedId={initialSelectedId}
+    />
+  );
+}
+</file>
+
+<file path="src/app/peta/PetaClient.tsx">
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  MapPin,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  SlidersHorizontal,
+  Star,
+  X,
+} from "lucide-react";
+import Header from "@/components/layout/header";
+import MapCanvas from "@/components/map/MapCanvas";
+import RoutePlannerPanel from "@/components/map/RoutePlannerPanel";
+import { POI_CATEGORY_CONFIG } from "@/components/map/poiCategories";
+import {
+  NEARBY_POI_RADIUS_METERS,
+  useNearbyPois,
+} from "@/hooks/useNearbyPois";
+import { useRoutePlanner } from "@/hooks/useRoutePlanner";
+import type { KostGenderType, KostListing } from "@/types";
+import type { CampusLandmarkOption, PoiCategory } from "@/types/map";
+import { formatKostAddress } from "@/utils/formatKostAddress";
+import { formatRupiah } from "@/utils/formatRupiah";
+import { sortKostListings } from "@/utils/kostHelpers";
+
+type GenderFilter = "Semua" | KostGenderType;
+
+const MAX_RENT_OPTIONS: { label: string; value: number | null }[] = [
+  { label: "Semua harga", value: null },
+  { label: "≤ Rp 750rb", value: 750_000 },
+  { label: "≤ Rp 1 jt", value: 1_000_000 },
+  { label: "≤ Rp 1,5 jt", value: 1_500_000 },
+];
+
+const MAX_DISTANCE_OPTIONS: { label: string; value: number | null }[] = [
+  { label: "Semua jarak", value: null },
+  { label: "≤ 500 m", value: 500 },
+  { label: "≤ 1 km", value: 1_000 },
+  { label: "≤ 1,5 km", value: 1_500 },
+];
+
+export default function PetaClient({
+  kostData,
+  landmarks,
+  initialSelectedId,
+}: {
+  kostData: KostListing[];
+  landmarks: CampusLandmarkOption[];
+  initialSelectedId?: string;
+}) {
+  const [search, setSearch] = useState("");
+  const [onlyVerified, setOnlyVerified] = useState(false);
+  const [genderFilter, setGenderFilter] = useState<GenderFilter>("Semua");
+  const [maxRent, setMaxRent] = useState<number | null>(null);
+  const [maxDistance, setMaxDistance] = useState<number | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const [selectedId, setSelectedId] = useState<string | undefined>(
+    initialSelectedId
+  );
+  const [hoveredId, setHoveredId] = useState<string>();
+  const [sheetExpanded, setSheetExpanded] = useState(
+    Boolean(initialSelectedId)
+  );
+  const [visiblePoiCategories, setVisiblePoiCategories] = useState<PoiCategory[]>(
+    () => POI_CATEGORY_CONFIG.map(({ category }) => category)
+  );
+
+  const filteredKost = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    const list = kostData.filter((kost) => {
+      const matchesSearch =
+        !keyword ||
+        kost.name.toLowerCase().includes(keyword) ||
+        kost.address.toLowerCase().includes(keyword) ||
+        kost.area.toLowerCase().includes(keyword) ||
+        kost.nearestFaculties.some((faculty) =>
+          faculty.toLowerCase().includes(keyword)
+        );
+      const matchesTier =
+        !onlyVerified || kost.verificationTier === "VERIFIED";
+      const matchesGender =
+        genderFilter === "Semua" || kost.genderType === genderFilter;
+      const matchesRent =
+        maxRent === null || kost.pricing.monthlyRent <= maxRent;
+      const matchesDistance =
+        maxDistance === null || kost.distanceMeters <= maxDistance;
+
+      return (
+        matchesSearch &&
+        matchesTier &&
+        matchesGender &&
+        matchesRent &&
+        matchesDistance
+      );
+    });
+    return sortKostListings(list, "Prioritas Verified");
+  }, [genderFilter, kostData, maxDistance, maxRent, onlyVerified, search]);
+
+  const selectedKost =
+    kostData.find((kost) => kost.id === selectedId) ?? null;
+
+  const planner = useRoutePlanner(
+    selectedKost ? selectedKost.coordinates : null,
+    landmarks
+  );
+
+  const { nearbyPois, poiLoading, poiError, retryPois } = useNearbyPois(
+    selectedKost ? selectedKost.coordinates : null,
+    NEARBY_POI_RADIUS_METERS
+  );
+
+  const activeFilterCount =
+    (onlyVerified ? 1 : 0) +
+    (genderFilter !== "Semua" ? 1 : 0) +
+    (maxRent !== null ? 1 : 0) +
+    (maxDistance !== null ? 1 : 0);
+
+  function resetFilters() {
+    setSearch("");
+    setOnlyVerified(false);
+    setGenderFilter("Semua");
+    setMaxRent(null);
+    setMaxDistance(null);
+  }
+
+  function togglePoiCategory(category: PoiCategory) {
+    setVisiblePoiCategories((current) =>
+      current.includes(category)
+        ? current.filter((value) => value !== category)
+        : [...current, category]
+    );
+  }
+
+  function handleSelectKost(id: string) {
+    setSelectedId(id);
+  }
+
+  function handleClearSelection() {
+    setSelectedId(undefined);
+  }
+
+  const filterPanelContent = (
+    <div className="space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            onClick={() => setOnlyVerified(false)}
+            aria-pressed={!onlyVerified}
+            className={`min-h-8 rounded-full border px-3 text-xs font-semibold transition-colors ${
+              !onlyVerified
+                ? "border-[#0F172A] bg-[#0F172A] text-white"
+                : "border-[#E2E8F0] bg-white text-[#475569]"
+            }`}
+          >
+            Semua ({kostData.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setOnlyVerified(true)}
+            aria-pressed={onlyVerified}
+            className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors ${
+              onlyVerified
+                ? "border-[#047857] bg-[#ECFDF5] text-[#047857]"
+                : "border-[#E2E8F0] bg-white text-[#475569]"
+            }`}
+          >
+            <ShieldCheck size={13} />
+            Verified Saja
+          </button>
+        </div>
+        {(activeFilterCount > 0 || search) && (
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-[#047857] hover:underline"
+          >
+            <RotateCcw size={12} /> Reset
+          </button>
+        )}
+      </div>
+
+      <div>
+        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+          Tipe Kost
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {(["Semua", "Putra", "Putri", "Campur"] as GenderFilter[]).map(
+            (gender) => (
+              <button
+                key={gender}
+                type="button"
+                onClick={() => setGenderFilter(gender)}
+                aria-pressed={genderFilter === gender}
+                className={`min-h-8 rounded-full border px-2.5 text-xs font-semibold transition-colors ${
+                  genderFilter === gender
+                    ? "border-[#047857] bg-[#ECFDF5] text-[#047857]"
+                    : "border-[#E2E8F0] bg-white text-[#475569]"
+                }`}
+              >
+                {gender}
+              </button>
+            )
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <label className="block">
+          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+            Harga maksimal
+          </span>
+          <select
+            value={maxRent ?? ""}
+            onChange={(event) =>
+              setMaxRent(event.target.value ? Number(event.target.value) : null)
+            }
+            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#0F172A] outline-none focus:border-[#047857]"
+          >
+            {MAX_RENT_OPTIONS.map((option) => (
+              <option key={option.label} value={option.value ?? ""}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+            Jarak ke UNNES
+          </span>
+          <select
+            value={maxDistance ?? ""}
+            onChange={(event) =>
+              setMaxDistance(
+                event.target.value ? Number(event.target.value) : null
+              )
+            }
+            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-medium text-[#0F172A] outline-none focus:border-[#047857]"
+          >
+            {MAX_DISTANCE_OPTIONS.map((option) => (
+              <option key={option.label} value={option.value ?? ""}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
+            Tempat Sekitar (radius {NEARBY_POI_RADIUS_METERS} m)
+          </p>
+          {!selectedKost && (
+            <span className="text-[11px] text-[#64748B]">
+              Pilih kost untuk melihat
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {POI_CATEGORY_CONFIG.map(({ category, label, color, icon: Icon }) => {
+            const enabled = visiblePoiCategories.includes(category);
+            return (
+              <button
+                key={category}
+                type="button"
+                onClick={() => togglePoiCategory(category)}
+                aria-pressed={enabled}
+                className={`inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors ${
+                  enabled
+                    ? "border-[#E2E8F0] bg-white text-[#0F172A]"
+                    : "border-[#E2E8F0] bg-slate-100 text-[#94A3B8]"
+                }`}
+              >
+                <Icon size={13} color={enabled ? color : "currentColor"} />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
+  const routeViewportKey = selectedKost
+    ? `${selectedKost.id}:${planner.destinationId}:${planner.originMode}:${planner.mode}`
+    : undefined;
+
+  return (
+    <main className="bg-[#F8FAFC]">
+      <Header />
+      <div className="relative h-[calc(100dvh-64px-64px)] min-h-[500px] overflow-hidden md:h-[calc(100dvh-64px)] lg:grid lg:grid-cols-[420px_1fr]">
+        <div className="absolute inset-0 z-0 lg:static lg:col-start-2 lg:row-start-1">
+          <MapCanvas
+            kosts={filteredKost}
+            selectedId={selectedId}
+            highlightedId={hoveredId}
+            onSelect={handleSelectKost}
+            routePositions={planner.route?.positions}
+            isFallbackRoute={planner.route?.isFallback}
+            routeViewportKey={routeViewportKey}
+            destination={planner.selectedLandmark}
+            pois={nearbyPois}
+            visiblePoiCategories={visiblePoiCategories}
+            poiRadiusMeters={NEARBY_POI_RADIUS_METERS}
+            userLocation={planner.userLocation}
+            legendPlacement="below-filters"
+          />
+        </div>
+
+        {/* COMPACT MOBILE SEARCH & FILTER TRIGGER */}
+        <div className="absolute inset-x-3 top-3 z-20 lg:hidden">
+          <div className="flex items-center gap-2">
+            <label className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white/95 px-3 shadow-md backdrop-blur-xs focus-within:ring-2 focus-within:ring-[#047857]">
+              <Search size={16} className="shrink-0 text-[#64748B]" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Cari kost, area, fakultas..."
+                aria-label="Cari kost"
+                className="w-full bg-transparent text-sm text-[#0F172A] outline-none placeholder:text-[#64748B]"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((open) => !open)}
+              aria-expanded={filtersOpen}
+              className={`relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-md backdrop-blur-xs ${
+                filtersOpen || activeFilterCount > 0
+                  ? "border-[#047857] bg-[#ECFDF5] text-[#047857]"
+                  : "border-[#E2E8F0] bg-white/95 text-[#0F172A]"
+              }`}
+            >
+              <SlidersHorizontal size={15} />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#047857] px-1 text-[10px] font-bold text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {filtersOpen && (
+            <div className="mt-2 max-h-[60dvh] overflow-y-auto rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xl">
+              {filterPanelContent}
+              <div className="mt-4 flex justify-end border-t border-[#E2E8F0] pt-3">
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen(false)}
+                  className="inline-flex min-h-9 items-center rounded-xl bg-[#047857] px-4 text-xs font-bold text-white"
+                >
+                  Tampilkan {filteredKost.length} kost
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* SIDEBAR (DESKTOP) / BOTTOM SHEET (MOBILE) */}
+        <aside
+          className={`absolute inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-2xl border border-[#E2E8F0] bg-white shadow-lg lg:static lg:col-start-1 lg:row-start-1 lg:max-h-none lg:rounded-none lg:border-0 lg:border-r lg:border-[#E2E8F0] lg:shadow-none ${
+            sheetExpanded ? "max-h-[72%]" : "max-h-[40%]"
+          }`}
+        >
+          {/* DESKTOP HEADER */}
+          <div className="hidden border-b border-[#E2E8F0] p-5 lg:block">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#047857]">
+              Peta Direktori UNNES
+            </p>
+            <h1 className="mt-1 font-heading text-2xl font-bold text-[#0F172A]">
+              Jelajahi Kost di Peta
+            </h1>
+            <p className="mt-1 text-xs tabular-nums text-[#64748B]">
+              {filteredKost.length} kost ditampilkan · Verified diprioritaskan
+            </p>
+            <div className="mt-3 flex items-center gap-2">
+              <label className="flex min-h-10 flex-1 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 shadow-xs focus-within:ring-2 focus-within:ring-[#047857]">
+                <Search size={16} className="shrink-0 text-[#64748B]" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Cari nama kost, area, atau fakultas..."
+                  aria-label="Cari kost"
+                  className="w-full bg-transparent text-sm text-[#0F172A] outline-none placeholder:text-[#64748B]"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((open) => !open)}
+                aria-expanded={filtersOpen}
+                className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
+                  filtersOpen || activeFilterCount > 0
+                    ? "border-[#047857] bg-[#ECFDF5] text-[#047857]"
+                    : "border-[#E2E8F0] bg-white text-[#475569] hover:border-[#047857]"
+                }`}
+              >
+                <SlidersHorizontal size={14} />
+                Filter
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#047857] px-1 text-[10px] font-bold text-white">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+            {filtersOpen && (
+              <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                {filterPanelContent}
+              </div>
+            )}
+          </div>
+
+          {/* MOBILE SHEET HANDLE */}
+          <div className="relative flex shrink-0 items-center justify-between border-b border-[#E2E8F0] px-4 pb-2.5 pt-8 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setSheetExpanded((expanded) => !expanded)}
+              aria-expanded={sheetExpanded}
+              aria-label={
+                sheetExpanded ? "Perkecil daftar kost" : "Perbesar daftar kost"
+              }
+              className="absolute left-1/2 top-0 flex h-9 w-16 -translate-x-1/2 items-start justify-center pt-2"
+            >
+              <span className="h-1 w-10 rounded-full bg-slate-300" />
+            </button>
+            <p className="text-sm font-bold tabular-nums text-[#0F172A]">
+              {selectedKost
+                ? selectedKost.name
+                : `${filteredKost.length} kost di peta`}
+            </p>
+            <div className="flex items-center gap-2">
+              {selectedKost ? (
+                <button
+                  type="button"
+                  onClick={handleClearSelection}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#E2E8F0] px-2.5 text-xs font-semibold text-[#475569]"
+                >
+                  <X size={13} /> Tutup
+                </button>
+              ) : (
+                <MapPin size={16} className="text-[#047857]" />
+              )}
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1 divide-y divide-[#E2E8F0] overflow-y-auto">
+            {selectedKost && (
+              <div className="space-y-3 bg-[#F8FAFC] p-3">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[#047857]">
+                      Kost dipilih: {selectedKost.name}
+                    </p>
+                    <p className="text-[11px] text-[#065F46]">
+                      {poiLoading
+                        ? "Mencari tempat sekitar..."
+                        : poiError
+                          ? "Tempat sekitar gagal dimuat."
+                          : `${nearbyPois.length} tempat sekitar dalam radius ${NEARBY_POI_RADIUS_METERS} m`}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {poiError && (
+                      <button
+                        type="button"
+                        onClick={retryPois}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-white px-2 text-[11px] font-semibold text-amber-800 shadow-xs"
+                      >
+                        <RefreshCw size={11} /> Muat ulang
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleClearSelection}
+                      aria-label="Batalkan pilihan kost"
+                      className="hidden min-h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-xs font-semibold text-[#475569] shadow-xs hover:text-[#0F172A] lg:inline-flex"
+                    >
+                      <X size={13} /> Tutup
+                    </button>
+                  </div>
+                </div>
+
+                <RoutePlannerPanel
+                  kostName={selectedKost.name}
+                  landmarks={landmarks}
+                  planner={planner}
+                />
+              </div>
+            )}
+
+            {filteredKost.map((kost) => {
+              const isVerified = kost.verificationTier === "VERIFIED";
+              return (
+                <article
+                  key={kost.id}
+                  onMouseEnter={() => setHoveredId(kost.id)}
+                  onMouseLeave={() => setHoveredId(undefined)}
+                  className={`flex items-center gap-3 p-4 transition-colors ${
+                    selectedId === kost.id || hoveredId === kost.id
+                      ? "bg-[#ECFDF5]/70"
+                      : "hover:bg-slate-50"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSelectKost(kost.id)}
+                    aria-pressed={selectedId === kost.id}
+                    className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                  >
+                    {kost.photos[0] ? (
+                      <Image
+                        src={kost.photos[0].url}
+                        alt={kost.name}
+                        width={80}
+                        height={64}
+                        unoptimized
+                        loading="lazy"
+                        className="h-16 w-20 shrink-0 rounded-xl object-cover"
+                      />
+                    ) : (
+                      <div className="h-16 w-20 shrink-0 rounded-xl bg-slate-100" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        {isVerified ? (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#047857]">
+                            <ShieldCheck size={11} />
+                            Verified
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-[#64748B]">
+                            Reguler
+                          </span>
+                        )}
+                        <span className="text-[10px] font-medium text-[#64748B]">
+                          {kost.genderType}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate font-heading text-sm font-bold text-[#0F172A]">
+                        {kost.name}
+                      </p>
+                      <p className="mt-0.5 truncate text-xs tabular-nums text-[#64748B]">
+                        {kost.distanceMeters} m · {formatKostAddress(kost.address)}
+                      </p>
+                      <div className="mt-1.5 flex items-center gap-2 text-xs">
+                        {kost.rating !== undefined && (
+                          <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-[#0F172A]">
+                            <Star
+                              size={12}
+                              className="fill-[#D97706] text-[#D97706]"
+                            />
+                            {kost.rating.toFixed(1)}
+                          </span>
+                        )}
+                        <span className="font-heading font-bold tabular-nums text-[#0F172A]">
+                          {formatRupiah(kost.pricing.monthlyRent)}/bln
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                  <Link
+                    href={`/kost/${kost.slug}`}
+                    aria-label={`Lihat detail ${kost.name}`}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#475569] transition-colors hover:border-[#047857] hover:text-[#047857]"
+                  >
+                    <ArrowUpRight size={17} />
+                  </Link>
+                </article>
+              );
+            })}
+            {filteredKost.length === 0 && (
+              <div className="px-5 py-10 text-center">
+                <p className="text-sm text-[#64748B]">
+                  Tidak ada kost yang cocok dengan filter saat ini.
+                </p>
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#047857]"
+                  >
+                    <RotateCcw size={13} /> Reset Filter
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          <p className="hidden border-t border-[#E2E8F0] px-5 py-3 text-xs text-[#64748B] lg:block">
+            Peta © OpenStreetMap contributors · Pin hijau menandakan kost KlikKost Verified.
+          </p>
+        </aside>
+      </div>
+    </main>
+  );
+}
+</file>
+
+<file path="src/app/rute/[id]/page.tsx">
+import RuteClient from "./RuteClient";
+import { getCampusLandmarks, getKostById } from "@/lib/kostRepository";
+
+export const dynamic = "force-dynamic";
+
+export default async function RutePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const [kost, landmarks] = await Promise.all([
+    getKostById(id),
+    getCampusLandmarks(),
+  ]);
+
+  return <RuteClient kost={kost} landmarks={landmarks} />;
+}
+</file>
+
+<file path="src/app/rute/[id]/RuteClient.tsx">
+"use client";
+
+import Link from "next/link";
+import { ArrowLeft, MapPin } from "lucide-react";
+import MapCanvas from "@/components/map/MapCanvas";
+import RoutePlannerPanel from "@/components/map/RoutePlannerPanel";
+import { useRoutePlanner } from "@/hooks/useRoutePlanner";
+import type { KostListing } from "@/types";
+import type { CampusLandmarkOption } from "@/types/map";
+import { formatRupiah } from "@/utils/formatRupiah";
+
+export default function RuteClient({
+  kost,
+  landmarks,
+}: {
+  kost: KostListing | null;
+  landmarks: CampusLandmarkOption[];
+}) {
+  if (!kost) {
+    return (
+      <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#F8FAFC] p-6 text-center">
+        <div className="max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-8">
+          <h1 className="font-heading text-2xl font-bold text-[#0F172A]">
+            Kost tidak ditemukan
+          </h1>
+          <Link
+            href="/"
+            className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold text-white"
+          >
+            Kembali ke Beranda
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  return <RuteContent kost={kost} landmarks={landmarks} />;
+}
+
+function RuteContent({
+  kost,
+  landmarks,
+}: {
+  kost: KostListing;
+  landmarks: CampusLandmarkOption[];
+}) {
+  const planner = useRoutePlanner(kost.coordinates, landmarks);
+
+  return (
+    <main className="min-h-[100dvh] bg-[#F8FAFC] px-4 py-8 text-[#475569] sm:px-6">
+      <div className="mx-auto max-w-6xl">
+        <Link
+          href={`/kost/${kost.slug}`}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-[#475569] hover:bg-white hover:text-[#0F172A]"
+        >
+          <ArrowLeft size={17} /> Kembali ke detail kost
+        </Link>
+
+        <div className="mb-6 mt-4 flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:flex-row sm:items-end sm:p-6">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#047857]">
+              Rute jalan dari kost ke kampus
+            </p>
+            <h1 className="mt-1 font-heading text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
+              {kost.name}
+            </h1>
+            <p className="mt-2 flex items-center gap-1.5 text-sm text-[#475569]">
+              <MapPin size={15} className="shrink-0 text-[#047857]" />
+              {kost.address}
+            </p>
+          </div>
+          <div className="sm:text-right">
+            <p className="text-xs font-medium text-[#64748B]">Harga sewa mulai</p>
+            <p className="mt-1 font-heading text-xl font-extrabold tabular-nums text-[#047857]">
+              {formatRupiah(kost.pricing.monthlyRent)}/bln
+            </p>
+          </div>
+        </div>
+
+        <div className="mb-5 grid gap-5 lg:grid-cols-[minmax(280px,0.75fr)_minmax(0,1.25fr)]">
+          <RoutePlannerPanel
+            kostName={kost.name}
+            landmarks={landmarks}
+            planner={planner}
+          />
+          <div className="flex min-h-24 flex-col justify-center rounded-2xl border border-[#E2E8F0] bg-white p-5">
+            <p className="font-heading font-bold text-[#0F172A]">
+              Rute mengikuti jalan
+            </p>
+            <p className="mt-1 text-sm leading-6 text-[#475569]">
+              Garis dan estimasi dihitung dari layanan routing yang dikonfigurasi.
+              Jika layanan tidak tersedia, gunakan tautan alternatif Google Maps.
+            </p>
+          </div>
+        </div>
+
+        <div className="h-[55vh] min-h-[360px] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
+          <MapCanvas
+            kosts={[kost]}
+            selectedId={kost.id}
+            routePositions={planner.route?.positions}
+            isFallbackRoute={planner.route?.isFallback}
+            routeViewportKey={`${kost.id}:${planner.destinationId}:${planner.originMode}:${planner.mode}`}
+            destination={planner.selectedLandmark}
+            userLocation={planner.userLocation}
+          />
+        </div>
+      </div>
+    </main>
+  );
+}
+</file>
+
+<file path="src/components/map/MapCanvas.tsx">
+"use client";
+
+import dynamic from "next/dynamic";
+import type { InteractiveMapProps } from "./InteractiveMap";
+
+const InteractiveMap = dynamic(() => import("./InteractiveMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full min-h-56 items-center justify-center bg-[#F8FAFC] text-sm text-[#64748B]">
+      Memuat peta...
+    </div>
+  ),
+});
+
+export default function MapCanvas({
+  pois = [],
+  visiblePoiCategories = [],
+  ...props
+}: Omit<InteractiveMapProps, "pois" | "visiblePoiCategories"> & {
+  pois?: InteractiveMapProps["pois"];
+  visiblePoiCategories?: InteractiveMapProps["visiblePoiCategories"];
+}) {
+  return (
+    <InteractiveMap
+      {...props}
+      pois={pois}
+      visiblePoiCategories={visiblePoiCategories}
+    />
+  );
+}
+</file>
+
+<file path="src/types/index.ts">
+export type KostGenderType = "Putra" | "Putri" | "Campur";
+
+export type VerificationTier = "VERIFIED" | "REGULAR";
+
+export interface KostPhoto {
+  url: string;
+  caption: string;
+  isUnfilteredStandard?: boolean;
+}
+
+export interface KostInspectionReport {
+  sanitation: {
+    status: "Lolos" | "Catatan";
+    summary: string;
+    humidity: string;
+    ventilation: string;
+  };
+  utilities: {
+    wifiSpeedMbps: number;
+    waterQuality: string;
+    waterFlow: string;
+  };
+  hostValidation: {
+    verifiedOwnerName: string;
+    role: "Pemilik" | "Penjaga Resmi";
+    antiFraudVerified: boolean;
+  };
+  documentation: {
+    noWideAngleLens: boolean;
+    hasVideoWalkthrough: boolean;
+  };
+}
+
+export interface KostPricing {
+  monthlyRent: number;
+  isAllIn: boolean;
+  electricity: "Termasuk sewa" | "Token terpisah" | "Belum dicantumkan";
+  water: "Termasuk sewa" | "Iuran bulanan" | "Belum dicantumkan";
+  wifi: "Termasuk sewa" | "Tidak tersedia" | "Terpisah";
+  deposit: number | null; // null = "Tanpa deposit" atau "Konfirmasi pemilik"
+  hasHiddenFees: boolean;
+}
+
+export interface KostListing {
+  id: string;
+  slug: string;
+  name: string;
+  genderType: KostGenderType;
+  address: string;
+  area: string;
+  distanceMeters: number;
+  nearestFaculties: string[];
+  coordinates: { lat: number; lng: number };
+  availableRooms: number; // 0 = Penuh
+  roomSize: string;
+  rating?: number;
+  reviewCount?: number;
+  isNew?: boolean;
+  updatedAtLabel: string;
+  description?: string;
+  updatedAt?: string;
+
+  // Tiering & Verifikasi (Kunci Model Bisnis)
+  verificationTier: VerificationTier;
+  verifiedAt?: string;
+  videoWalkthroughUrl?: string;
+  photos: KostPhoto[];
+
+  // Laporan 4 Pilar (WAJIB null jika verificationTier === 'REGULAR')
+  inspectionReport: KostInspectionReport | null;
+
+  // Rincian Biaya Transparan (Sinkron antara Card & Detail)
+  pricing: KostPricing;
+
+  roomFacilities: string[];
+  sharedFacilities: string[];
+  rules: string[];
+  ownerWhatsapp: string;
+}
+
+export type ContactStatus =
+  | "DRAFT"
+  | "WA_SENT"
+  | "AVAILABLE"
+  | "UNAVAILABLE"
+  | "VISIT_REQUESTED"
+  | "VISIT_CONFIRMED"
+  | "VISITED"
+  | "NOT_SUITABLE"
+  | "PROCEED_RENT";
+
+export interface ContactHistory {
+  id: string;
+  kostId: string;
+  status: ContactStatus;
+  pesan: string;
+  waktu: string;
+  tanggalVisit?: string;
+  jamVisit?: string;
+  catatanVisit?: string;
+  adminNote?: string;
+}
+</file>
+
+<file path="src/app/kost/[id]/KostDetailClient.tsx">
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import Image from "next/image";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Camera,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Droplets,
+  Heart,
+  MapPin,
+  MessageCircle,
+  Play,
+  Ruler,
+  Scale,
+  Share2,
+  ShieldCheck,
+  Snowflake,
+  Star,
+  UserCheck,
+  Wifi,
+} from "lucide-react";
+
+import type { KostListing } from "@/types";
+import {
+  formatDateIndonesian,
+  formatRupiah,
+  isOlderThan30Days,
+} from "@/utils/formatRupiah";
+import {
+  estimateInitialMoveInCost,
+  getDefaultKostInquiryMessage,
+  getDepositDisplayLabel,
+  getKostWhatsappUrl,
+} from "@/utils/kostHelpers";
+import { useSavedStore } from "@/store/savedStore";
+import { useCompareStore } from "@/store/compareStore";
+import { useContactStore } from "@/store/contactStore";
+import Badge from "@/components/ui/badge";
+import Modal from "@/components/ui/Modal";
+import MapCanvas from "@/components/map/MapCanvas";
+import { POI_CATEGORY_CONFIG } from "@/components/map/poiCategories";
+import {
+  NEARBY_POI_RADIUS_METERS,
+  useNearbyPois,
+} from "@/hooks/useNearbyPois";
+
+const ALL_POI_CATEGORIES = POI_CATEGORY_CONFIG.map(({ category }) => category);
+
+export default function KostDetailClient({
+  kost,
+}: {
+  kost: KostListing | null;
+}) {
+  const router = useRouter();
+  const [activeImage, setActiveImage] = useState(0);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const photoCount = kost?.photos.length ?? 0;
+
+  useEffect(() => {
+    if (!galleryOpen || photoCount < 2) return;
+
+    function handleGalleryKeys(event: KeyboardEvent) {
+      if (event.key === "ArrowLeft") {
+        setActiveImage((current) => (current - 1 + photoCount) % photoCount);
+      } else if (event.key === "ArrowRight") {
+        setActiveImage((current) => (current + 1) % photoCount);
+      }
+    }
+
+    window.addEventListener("keydown", handleGalleryKeys);
+    return () => window.removeEventListener("keydown", handleGalleryKeys);
+  }, [galleryOpen, photoCount]);
+
+  const { savedIds, toggleSaved } = useSavedStore();
+  const { compareIds, toggleCompare } = useCompareStore();
+  const addContact = useContactStore((state) => state.addContact);
+  const { nearbyPois, poiLoading, poiError, retryPois } = useNearbyPois(
+    kost ? kost.coordinates : null,
+    NEARBY_POI_RADIUS_METERS
+  );
+
+  if (!kost) {
+    return (
+      <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#F8FAFC] p-6 text-center">
+        <div className="max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-8">
+          <h1 className="font-heading text-2xl font-bold text-[#0F172A]">
+            Kost tidak ditemukan
+          </h1>
+          <p className="mt-2 text-sm text-[#475569]">
+            Data kost yang kamu cari mungkin sudah dihapus atau tidak aktif lagi.
+          </p>
+          <Link
+            href="/"
+            className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold text-white hover:bg-[#065F46]"
+          >
+            Kembali ke Beranda
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const isSaved = savedIds.includes(kost.id);
+  const isCompared = compareIds.includes(kost.id);
+  const isVerified = kost.verificationTier === "VERIFIED";
+  const isFull = kost.availableRooms === 0;
+  const stale = kost.updatedAt ? isOlderThan30Days(kost.updatedAt) : false;
+  const initialCost = estimateInitialMoveInCost(kost);
+  const activeImageIndex = Math.min(activeImage, kost.photos.length - 1);
+  const activePhoto = kost.photos[activeImageIndex];
+  const visiblePhotos = kost.photos.slice(0, 3);
+  const extraPhotoCount = Math.max(0, kost.photos.length - visiblePhotos.length);
+
+  function openGallery(index: number) {
+    setActiveImage(index);
+    setGalleryOpen(true);
+  }
+
+  function handleShare() {
+    navigator.clipboard.writeText(window.location.href);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  function handleWhatsApp() {
+    if (!kost || !kost.ownerWhatsapp) return;
+    const message = getDefaultKostInquiryMessage(kost);
+    addContact({
+      kostId: kost.id,
+      status: "WA_SENT",
+      pesan: message,
+      waktu: new Date().toISOString(),
+    });
+    window.open(
+      getKostWhatsappUrl(kost, message),
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
+  return (
+    <main className="min-h-[100dvh] bg-[#F8FAFC] pb-32 text-[#475569]">
+      {/* TOP BAR */}
+      <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-[#475569] hover:bg-slate-100 hover:text-[#0F172A]"
+          >
+            <ArrowLeft size={18} />
+            Kembali
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => toggleCompare(kost.id)}
+              aria-label={
+                isCompared
+                  ? "Keluarkan dari perbandingan"
+                  : "Tambah ke perbandingan"
+              }
+              aria-pressed={isCompared}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                isCompared
+                  ? "border-[#047857] bg-[#ECFDF5] text-[#047857]"
+                  : "border-[#E2E8F0] bg-white text-[#475569] hover:bg-slate-50"
+              }`}
+            >
+              <Scale size={16} />
+              <span className="hidden sm:inline">
+                {isCompared ? "Dibandingkan" : "Bandingkan"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleSaved(kost.id)}
+              aria-label={isSaved ? "Hapus dari tersimpan" : "Simpan kost"}
+              aria-pressed={isSaved}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-[#475569] hover:bg-slate-50"
+            >
+              <Heart
+                size={18}
+                fill={isSaved ? "#E11D48" : "none"}
+                color={isSaved ? "#E11D48" : "currentColor"}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleShare}
+              aria-label="Salin tautan kost"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#475569] hover:bg-slate-50"
+            >
+              {copied ? (
+                <>
+                  <Check size={16} className="text-[#047857]" />
+                  <span className="hidden sm:inline text-[#047857]">Disalin</span>
+                </>
+              ) : (
+                <Share2 size={16} />
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        {/* BREADCRUMB */}
+        <nav aria-label="Breadcrumb" className="mb-5 text-xs text-[#64748B] sm:text-sm">
+          <Link href="/" className="hover:text-[#047857]">
+            Beranda
+          </Link>
+          {" / "}
+          <span>{kost.area}</span>
+          {" / "}
+          <span className="font-medium text-[#0F172A]">{kost.name}</span>
+        </nav>
+
+        {/* HEADER TITLE & BADGES */}
+        <section className="mb-6 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="gender">{kost.genderType}</Badge>
+            {isVerified ? (
+              <Badge variant="verified">
+                <ShieldCheck size={14} />
+                KlikKost Verified
+              </Badge>
+            ) : (
+              <Badge variant="regular">Listing Reguler · Info Pemilik</Badge>
+            )}
+            <Badge variant={isFull ? "danger" : "default"} className="tabular-nums">
+              {isFull
+                ? "Kamar Penuh"
+                : `Tersedia ${kost.availableRooms} kamar`}
+            </Badge>
+            {kost.rating !== undefined && (
+              <Badge variant="warning" className="tabular-nums">
+                <Star size={13} className="fill-[#D97706] text-[#D97706]" />
+                {kost.rating.toFixed(1)}
+                {kost.reviewCount ? ` (${kost.reviewCount} ulasan)` : ""}
+              </Badge>
+            )}
+          </div>
+
+          <div className="mt-4 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div>
+              <h1 className="font-heading text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
+                {kost.name}
+              </h1>
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-[#475569]">
+                <MapPin size={16} className="shrink-0 text-[#047857]" />
+                {kost.address}
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-[#64748B]">
+                <span className="inline-flex items-center gap-1 font-medium text-[#0F172A]">
+                  <Ruler size={14} className="text-[#047857]" />
+                  Ukuran kamar: {kost.roomSize}
+                </span>
+                <span>·</span>
+                <span className={stale ? "font-medium text-[#D97706]" : ""}>
+                  {kost.updatedAtLabel}
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 md:text-right">
+              <p className="text-xs font-medium text-[#64748B]">
+                Harga sewa mulai
+              </p>
+              <p className="mt-0.5 font-heading text-2xl font-extrabold tabular-nums text-[#0F172A]">
+                {formatRupiah(kost.pricing.monthlyRent)}
+                <span className="text-sm font-normal text-[#64748B]">/bln</span>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* COMBINED VIDEO AND PHOTO GALLERY */}
+        <section aria-label="Galeri media kost" className="mb-6">
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+            <div className="relative aspect-video overflow-hidden rounded-2xl border border-[#E2E8F0] bg-slate-950 lg:aspect-auto lg:h-[420px]">
+              {kost.videoWalkthroughUrl ? (
+                <>
+                  <video
+                    controls
+                    playsInline
+                    preload="metadata"
+                    poster={kost.photos[0]?.url}
+                    className="absolute inset-0 h-full w-full object-contain"
+                  >
+                    <source
+                      src={kost.videoWalkthroughUrl}
+                      type="video/mp4"
+                    />
+                    Browser Anda tidak mendukung pemutar video HTML5.
+                  </video>
+                  <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-slate-900/75 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-xs">
+                    <Play size={13} className="fill-white" />
+                    Video Walkthrough 30 Detik
+                  </span>
+                </>
+              ) : activePhoto ? (
+                <button
+                  type="button"
+                  onClick={() => openGallery(activeImageIndex)}
+                  aria-label="Buka foto kost ukuran besar"
+                  className="absolute inset-0"
+                >
+                  <Image
+                    src={activePhoto.url}
+                    alt={activePhoto.caption || kost.name}
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 75vw"
+                    unoptimized
+                    className="object-cover"
+                  />
+                </button>
+              ) : (
+                <span className="absolute inset-0 flex items-center justify-center text-sm text-slate-300">
+                  Foto dan video belum tersedia
+                </span>
+              )}
+            </div>
+
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:h-[420px] lg:flex-col lg:justify-center lg:overflow-hidden lg:p-0">
+              {visiblePhotos.map((photo, index) => (
+                <button
+                  key={`${photo.url}-${index}`}
+                  type="button"
+                  onClick={() => openGallery(index)}
+                  aria-label={`Lihat foto ${index + 1} ukuran besar`}
+                  aria-pressed={activeImageIndex === index}
+                  className={`relative h-24 w-36 shrink-0 overflow-hidden rounded-xl border-2 transition-colors lg:h-32 lg:w-full lg:flex-none ${
+                    activeImageIndex === index
+                      ? "border-[#047857]"
+                      : "border-[#E2E8F0]"
+                  }`}
+                >
+                  <Image
+                    src={photo.url}
+                    alt={photo.caption || `Foto ${index + 1}`}
+                    fill
+                    unoptimized
+                    sizes="(max-width: 1024px) 144px, 25vw"
+                    className="object-cover"
+                  />
+                  {extraPhotoCount > 0 && index === visiblePhotos.length - 1 && (
+                    <span className="absolute inset-0 flex items-center justify-center bg-slate-950/60 text-sm font-bold text-white">
+                      +{extraPhotoCount} Foto
+                    </span>
+                  )}
+                  {photo.isUnfilteredStandard && (
+                    <span className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-full bg-[#047857]/90 px-2 py-1 text-[10px] font-semibold text-white">
+                      <Camera size={11} />
+                      Standar
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {galleryOpen && activePhoto && (
+          <Modal
+            open={galleryOpen}
+            onClose={() => setGalleryOpen(false)}
+            subtitle={`Foto ${activeImageIndex + 1} dari ${photoCount}`}
+            title={kost.name}
+            className="max-w-5xl"
+          >
+            <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-950 sm:aspect-video">
+              <Image
+                src={activePhoto.url}
+                alt={activePhoto.caption || kost.name}
+                fill
+                sizes="(max-width: 768px) 100vw, 80vw"
+                unoptimized
+                className="object-contain"
+              />
+              {photoCount > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImage(
+                        (current) => (current - 1 + photoCount) % photoCount
+                      )
+                    }
+                    aria-label="Foto sebelumnya"
+                    className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-slate-900/75 text-white hover:bg-slate-900"
+                  >
+                    <ChevronLeft size={22} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveImage((current) => (current + 1) % photoCount)
+                    }
+                    aria-label="Foto berikutnya"
+                    className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-slate-900/75 text-white hover:bg-slate-900"
+                  >
+                    <ChevronRight size={22} />
+                  </button>
+                </>
+              )}
+            </div>
+            {activePhoto.caption && (
+              <p className="mt-3 text-center text-sm text-[#475569]">
+                {activePhoto.caption}
+              </p>
+            )}
+          </Modal>
+        )}
+
+        {/* MAIN CONTENT GRID */}
+        <div className="mt-8 grid gap-6 lg:grid-cols-3">
+          <div className="space-y-6 lg:col-span-2">
+            {/* REGULAR CAUTION BANNER OR 4-PILLAR VERIFIED INSPECTION */}
+            {isVerified && kost.inspectionReport ? (
+              <section className="rounded-2xl border border-emerald-200 bg-white p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857]">
+                      <ShieldCheck size={22} />
+                    </div>
+                    <div>
+                      <h2 className="font-heading text-lg font-bold text-[#0F172A] sm:text-xl">
+                        Laporan Inspeksi 4 Pilar KlikKost
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[#475569]">
+                        Hasil kunjungan fisik langsung tim KlikKost di lokasi
+                      </p>
+                    </div>
+                  </div>
+                  {kost.verifiedAt && (
+                    <span className="rounded-full border border-emerald-200 bg-[#ECFDF5] px-3 py-1 text-xs font-semibold text-[#047857]">
+                      Terverifikasi {formatDateIndonesian(kost.verifiedAt)}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                  {/* Pilar 1: Kondisi Fisik & Sanitasi */}
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#047857]">
+                        <CheckCircle2 size={15} />
+                        1. Fisik & Sanitasi
+                      </span>
+                      <Badge
+                        variant={
+                          kost.inspectionReport.sanitation.status === "Lolos"
+                            ? "verified"
+                            : "warning"
+                        }
+                      >
+                        {kost.inspectionReport.sanitation.status}
+                      </Badge>
+                    </div>
+                    <p className="mt-2.5 text-sm font-medium text-[#0F172A]">
+                      {kost.inspectionReport.sanitation.summary}
+                    </p>
+                    <div className="mt-3 space-y-1 text-xs text-[#475569]">
+                      <p>
+                        Kelembapan:{" "}
+                        <strong className="text-[#0F172A]">
+                          {kost.inspectionReport.sanitation.humidity}
+                        </strong>
+                      </p>
+                      <p>
+                        Sirkulasi:{" "}
+                        <strong className="text-[#0F172A]">
+                          {kost.inspectionReport.sanitation.ventilation}
+                        </strong>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Pilar 2: Uji Utilitas Nyata */}
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#047857]">
+                        <Wifi size={15} />
+                        2. Uji Utilitas Nyata
+                      </span>
+                      <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#047857]">
+                        {kost.inspectionReport.utilities.wifiSpeedMbps} Mbps
+                      </span>
+                    </div>
+                    <div className="mt-2.5 space-y-2 text-xs text-[#475569]">
+                      <p className="flex items-start gap-2">
+                        <Wifi size={14} className="mt-0.5 shrink-0 text-[#047857]" />
+                        <span>
+                          Speedtest WiFi terukur{" "}
+                          <strong className="tabular-nums text-[#0F172A]">
+                            {kost.inspectionReport.utilities.wifiSpeedMbps} Mbps
+                          </strong>
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <Droplets size={14} className="mt-0.5 shrink-0 text-[#047857]" />
+                        <span>
+                          Air:{" "}
+                          <strong className="text-[#0F172A]">
+                            {kost.inspectionReport.utilities.waterQuality}
+                          </strong>{" "}
+                          — {kost.inspectionReport.utilities.waterFlow}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Pilar 3: Validasi Legalitas & Pengelola */}
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#047857]">
+                        <UserCheck size={15} />
+                        3. Legalitas & Pengelola
+                      </span>
+                      {kost.inspectionReport.hostValidation.antiFraudVerified && (
+                        <Badge variant="verified">Anti-Penipuan</Badge>
+                      )}
+                    </div>
+                    <p className="mt-2.5 text-sm font-bold text-[#0F172A]">
+                      {kost.inspectionReport.hostValidation.verifiedOwnerName}
+                    </p>
+                    <p className="mt-1 text-xs text-[#475569]">
+                      Peran terverifikasi:{" "}
+                      <strong className="text-[#0F172A]">
+                        {kost.inspectionReport.hostValidation.role}
+                      </strong>
+                      . Identitas dan pengelolaan properti dicek langsung di tempat.
+                    </p>
+                  </div>
+
+                  {/* Pilar 4: Dokumentasi Riil Tanpa Filter */}
+                  <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#047857]">
+                      <Camera size={15} />
+                      4. Dokumentasi Riil
+                    </span>
+                    <ul className="mt-2.5 space-y-1.5 text-xs text-[#0F172A]">
+                      <li className="flex items-center gap-2">
+                        <Check size={14} className="text-[#047857]" />
+                        {kost.inspectionReport.documentation.noWideAngleLens
+                          ? "Foto sudut standar (tanpa lensa wide menipu)"
+                          : "Foto dokumentasi tim KlikKost"}
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Check size={14} className="text-[#047857]" />
+                        {kost.inspectionReport.documentation.hasVideoWalkthrough
+                          ? "Video walkthrough 30 detik tersedia"
+                          : "Dokumentasi foto terverifikasi"}
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+              </section>
+            ) : (
+              <section
+                role="note"
+                className="rounded-2xl border border-amber-200 bg-[#FFFBEB] p-5 sm:p-6"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-[#D97706]">
+                    <AlertTriangle size={20} />
+                  </div>
+                  <div>
+                    <h2 className="font-heading text-base font-bold text-[#0F172A] sm:text-lg">
+                      Listing Reguler — Belum Melalui Inspeksi Fisik KlikKost
+                    </h2>
+                    <p className="mt-1.5 text-sm leading-6 text-[#475569]">
+                      Foto, harga, dan spesifikasi pada halaman ini berasal langsung dari pemilik kost (Paket Listing Reguler). KlikKost belum menguji kondisi air, kecepatan WiFi, sanitasi, maupun dokumen pengelola di lokasi.
+                    </p>
+                    <ul className="mt-3 space-y-1 text-xs font-medium text-amber-900">
+                      <li>• Disarankan survei langsung ke lokasi sebelum membayar DP/sewa.</li>
+                      <li>• Pastikan konfirmasi ulang biaya listrik, air, dan deposit via WhatsApp pemilik.</li>
+                    </ul>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* DESKRIPSI */}
+            {kost.description && (
+              <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+                <h2 className="font-heading text-lg font-bold text-[#0F172A]">
+                  Tentang Kost
+                </h2>
+                <p className="mt-3 text-sm leading-7 text-[#475569]">
+                  {kost.description}
+                </p>
+              </section>
+            )}
+
+            {/* FASILITAS */}
+            <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+              <h2 className="font-heading text-lg font-bold text-[#0F172A]">
+                Fasilitas Kamar & Bersama
+              </h2>
+
+              <div className="mt-4">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                  Fasilitas Kamar ({kost.roomSize})
+                </h3>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {kost.roomFacilities.map((item) => (
+                    <span
+                      key={item}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#0F172A]"
+                    >
+                      {item === "AC" && <Snowflake size={14} className="text-[#047857]" />}
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-5 border-t border-[#E2E8F0] pt-5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                  Fasilitas Bersama
+                </h3>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {kost.sharedFacilities.map((item) => (
+                    <span
+                      key={item}
+                      className="inline-flex items-center rounded-full border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-medium text-[#475569]"
+                    >
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* PERATURAN KOST (WAJIB ADA) */}
+            <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+              <h2 className="font-heading text-lg font-bold text-[#0F172A]">
+                Peraturan & Ketentuan Kost
+              </h2>
+              <ul className="mt-4 space-y-2.5">
+                {kost.rules.map((rule, index) => (
+                  <li
+                    key={`${rule}-${index}`}
+                    className="flex items-start gap-2.5 text-sm text-[#475569]"
+                  >
+                    <Check
+                      size={16}
+                      className="mt-0.5 shrink-0 text-[#047857]"
+                    />
+                    <span>{rule}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {/* RINCIAN BIAYA TRANSPARAN */}
+            <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-heading text-lg font-bold text-[#0F172A]">
+                  Rincian Biaya Transparan
+                </h2>
+                {kost.pricing.isAllIn && (
+                  <Badge variant="verified">Biaya All-In</Badge>
+                )}
+              </div>
+
+              <div className="mt-4 divide-y divide-[#E2E8F0] text-sm">
+                <div className="flex items-center justify-between py-3">
+                  <span className="text-[#475569]">Sewa kamar per bulan</span>
+                  <span className="font-semibold tabular-nums text-[#0F172A]">
+                    {formatRupiah(kost.pricing.monthlyRent)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-3">
+                  <span className="text-[#475569]">Listrik</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {kost.pricing.electricity}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-3">
+                  <span className="text-[#475569]">Air bersih</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {kost.pricing.water}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-3">
+                  <span className="text-[#475569]">WiFi</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {kost.pricing.wifi}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-3">
+                  <span className="text-[#475569]">Uang jaminan / Deposit</span>
+                  <span className="font-medium tabular-nums text-[#0F172A]">
+                    {getDepositDisplayLabel(kost)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F8FAFC] p-4">
+                <span className="text-sm font-bold text-[#0F172A]">
+                  Estimasi bayar awal
+                </span>
+                <span className="font-heading text-lg font-extrabold tabular-nums text-[#047857]">
+                  {initialCost !== null
+                    ? formatRupiah(initialCost)
+                    : "Konfirmasi pemilik"}
+                </span>
+              </div>
+
+              {isVerified && !kost.pricing.hasHiddenFees ? (
+                <p className="mt-3 text-xs font-medium text-[#047857]">
+                  ✓ Rincian biaya telah dikonfirmasi tim KlikKost tanpa pungutan tersembunyi.
+                </p>
+              ) : (
+                <p className="mt-3 text-xs text-[#D97706]">
+                  * Sebagian komponen biaya belum lengkap atau berasal dari input mandiri pemilik. Pastikan total tagihan via WhatsApp sebelum membayar.
+                </p>
+              )}
+            </section>
+          </div>
+
+          {/* SIDEBAR */}
+          <aside className="space-y-5">
+            <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+              <h2 className="font-heading text-base font-bold text-[#0F172A]">
+                Lokasi & Akses UNNES
+              </h2>
+
+              <div className="mt-4 space-y-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#64748B]">Kawasan</span>
+                  <span className="font-semibold text-[#0F172A]">
+                    {kost.area}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#64748B]">Jarak ke UNNES</span>
+                  <span className="font-bold tabular-nums text-[#047857]">
+                    {kost.distanceMeters} m
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#64748B]">Fakultas terdekat</span>
+                  <span className="font-semibold text-[#0F172A]">
+                    {kost.nearestFaculties.join(", ")}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#64748B]">Ketersediaan</span>
+                  <span
+                    className={`font-semibold tabular-nums ${
+                      isFull ? "text-rose-600" : "text-[#047857]"
+                    }`}
+                  >
+                    {isFull
+                      ? "Penuh"
+                      : `${kost.availableRooms} kamar tersedia`}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 h-56 overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+                <MapCanvas
+                  kosts={[kost]}
+                  selectedId={kost.id}
+                  pois={nearbyPois}
+                  visiblePoiCategories={ALL_POI_CATEGORIES}
+                  poiRadiusMeters={NEARBY_POI_RADIUS_METERS}
+                  compact
+                  enableClustering={false}
+                />
+              </div>
+
+              <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-[#64748B]">
+                <span>
+                  {poiLoading
+                    ? "Memuat tempat sekitar..."
+                    : poiError
+                      ? "Tempat sekitar belum tersedia."
+                      : `${nearbyPois.length} tempat sekitar dalam ${NEARBY_POI_RADIUS_METERS} m`}
+                </span>
+                {poiError && (
+                  <button
+                    type="button"
+                    onClick={retryPois}
+                    className="font-semibold text-[#047857] hover:underline"
+                  >
+                    Coba lagi
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-4 grid gap-2">
+                <Link
+                  href={`/rute/${kost.id}`}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#065F46]"
+                >
+                  <MapPin size={16} />
+                  Lihat Rute ke UNNES
+                </Link>
+                <Link
+                  href={`/peta?kost=${kost.slug}`}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-slate-100"
+                >
+                  Buka di Peta Lengkap
+                </Link>
+              </div>
+            </section>
+
+          </aside>
+        </div>
+      </div>
+
+      {/* STICKY BOTTOM CTA */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E2E8F0] bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl justify-end">
+          <button
+            type="button"
+            onClick={handleWhatsApp}
+            disabled={!kost.ownerWhatsapp}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-5 text-sm font-bold text-white transition-colors hover:bg-[#15803D] disabled:opacity-50 sm:w-auto"
+          >
+            <MessageCircle size={18} />
+            {kost.ownerWhatsapp
+              ? "Hubungi Pemilik via WhatsApp"
+              : "WhatsApp belum tersedia"}
+          </button>
+        </div>
+      </div>
+    </main>
+  );
+}
+</file>
+
+<file path="src/app/globals.css">
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");
+@import "tailwindcss";
+
+:root {
+  --background: #F8FAFC;
+  --surface: #FFFFFF;
+  --border: #E2E8F0;
+  --foreground: #0F172A;
+  --body: #475569;
+  --muted: #64748B;
+  --verified: #047857;
+  --verified-soft: #ECFDF5;
+  --warning: #D97706;
+  --warning-soft: #FFFBEB;
+  --wa: #16A34A;
+  --wa-hover: #15803D;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--body);
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-heading {
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+select {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: #A7F3D0;
+  color: #0F172A;
+}
+
+:focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F8FAFC;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 10px;
+}
+
+.price-marker-wrapper {
+  background: transparent;
+  border: 0;
+}
+
+.price-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #E2E8F0;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  color: #0F172A;
+  padding: 6px 10px;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 12%);
+  font: 700 11px/1 "Plus Jakarta Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.price-marker-verified {
+  border-color: #A7F3D0;
+  background: #ECFDF5;
+  color: #047857;
+}
+
+.price-marker-active {
+  border-color: #0F172A;
+  background: #0F172A;
+  color: #FFFFFF;
+  transform: translate(-50%, calc(-50% - 2px)) scale(1.06);
+}
+
+.cluster-marker-wrapper {
+  background: transparent;
+  border: 0;
+}
+
+.cluster-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 2px solid #047857;
+  border-radius: 9999px;
+  background: #0F172A;
+  color: #FFFFFF;
+  padding: 6px 11px;
+  box-shadow: 0 4px 10px rgb(15 23 42 / 22%);
+  font: 700 11px/1 "Plus Jakarta Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.cluster-marker:hover {
+  transform: translate(-50%, calc(-50% - 2px)) scale(1.05);
+}
+
+.poi-marker-wrapper {
+  border: 0;
+  background: transparent;
+}
+
+.poi-marker-icon {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--poi-color);
+  border-radius: 9999px;
+  background: #FFFFFF;
+  color: var(--poi-color);
+  box-shadow: 0 2px 6px rgb(15 23 42 / 20%);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  border-radius: 16px;
+}
+
+.leaflet-popup-content {
+  margin: 12px;
+}
+
+@media (max-width: 1023px) {
+  .map-with-mobile-filters .leaflet-top .leaflet-control-zoom {
+    margin-top: 4.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</file>
+
+<file path="src/components/map/InteractiveMap.tsx">
+"use client";
+
+import Image from "next/image";
+import {
+  createElement,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Crosshair } from "lucide-react";
+import {
+  Circle,
+  CircleMarker,
+  MapContainer,
+  Marker,
+  Pane,
+  Polyline,
+  Popup,
+  TileLayer,
+  useMapEvents,
+} from "react-leaflet";
+import { divIcon } from "leaflet";
+import type { DivIcon, Marker as LeafletMarker } from "leaflet";
+import type { KostListing } from "@/types";
+import type {
+  CampusLandmarkOption,
+  MapCoordinate,
+  MapPoi,
+  PoiCategory,
+} from "@/types/map";
+import { UNNES_MAP_CENTER } from "@/constants/map";
+import { NEARBY_POI_RADIUS_METERS } from "@/hooks/useNearbyPois";
+import { formatRupiah } from "@/utils/formatRupiah";
+import MapLegend from "./MapLegend";
+import { POI_CATEGORY_CONFIG } from "./poiCategories";
+
+const poiIconCache = new Map<PoiCategory, DivIcon>();
+
+interface KostCluster {
+  id: string;
+  lat: number;
+  lng: number;
+  kosts: KostListing[];
+  minRent: number;
+  hasVerified: boolean;
+}
+
+export interface InteractiveMapProps {
+  kosts: KostListing[];
+  selectedId?: string;
+  highlightedId?: string;
+  onSelect?: (id: string) => void;
+  routePositions?: MapCoordinate[];
+  isFallbackRoute?: boolean;
+  routeViewportKey?: string;
+  destination?: CampusLandmarkOption | null;
+  pois: MapPoi[];
+  visiblePoiCategories: PoiCategory[];
+  poiRadiusMeters?: number;
+  userLocation?: MapCoordinate | null;
+  legendPlacement?: "top" | "below-filters";
+  compact?: boolean;
+  enableClustering?: boolean;
+}
+
+function buildKostClusters(
+  kosts: KostListing[],
+  zoom: number,
+  activeIds: Set<string>,
+  enableClustering: boolean
+): { singles: KostListing[]; clusters: KostCluster[] } {
+  if (!enableClustering || zoom >= 16 || kosts.length <= 1) {
+    return { singles: kosts, clusters: [] };
+  }
+
+  const gridDegrees = 0.002 * Math.pow(2, 15 - zoom);
+  const buckets = new Map<string, KostListing[]>();
+  const singles: KostListing[] = [];
+
+  for (const kost of kosts) {
+    if (activeIds.has(kost.id)) {
+      singles.push(kost);
+      continue;
+    }
+    const cellX = Math.floor(kost.coordinates.lng / gridDegrees);
+    const cellY = Math.floor(kost.coordinates.lat / gridDegrees);
+    const key = `${cellX}:${cellY}`;
+    const bucket = buckets.get(key) ?? [];
+    bucket.push(kost);
+    buckets.set(key, bucket);
+  }
+
+  const clusters: KostCluster[] = [];
+  for (const [key, group] of buckets.entries()) {
+    if (group.length === 1) {
+      singles.push(group[0]);
+      continue;
+    }
+    const lat =
+      group.reduce((sum, item) => sum + item.coordinates.lat, 0) / group.length;
+    const lng =
+      group.reduce((sum, item) => sum + item.coordinates.lng, 0) / group.length;
+    const minRent = Math.min(...group.map((item) => item.pricing.monthlyRent));
+    const hasVerified = group.some(
+      (item) => item.verificationTier === "VERIFIED"
+    );
+    clusters.push({
+      id: `cluster-${zoom}-${key}`,
+      lat,
+      lng,
+      kosts: group,
+      minRent,
+      hasVerified,
+    });
+  }
+
+  return { singles, clusters };
+}
+
+function MapViewport({
+  kost,
+  routePositions,
+  routeViewportKey,
+  destination,
+  recenterSignal,
+  compact,
+  onZoomChange,
+}: {
+  kost?: KostListing;
+  routePositions?: MapCoordinate[];
+  routeViewportKey?: string;
+  destination?: CampusLandmarkOption | null;
+  recenterSignal: number;
+  compact: boolean;
+  onZoomChange: (zoom: number) => void;
+}) {
+  const map = useMapEvents({
+    zoomend() {
+      onZoomChange(map.getZoom());
+    },
+  });
+
+  const lastCameraKeyRef = useRef<string | null>(null);
+  const lastRecenterRef = useRef(0);
+
+  const hasRoute = Boolean(routePositions && routePositions.length > 1);
+  const cameraKey = useMemo(() => {
+    if (kost && hasRoute) {
+      return `route:${routeViewportKey ?? `${kost.id}:${destination?.id ?? "none"}`}`;
+    }
+    if (kost && destination) {
+      return `pair:${kost.id}:${destination.id}`;
+    }
+    if (kost) {
+      return `kost:${kost.id}`;
+    }
+    if (destination) {
+      return `dest:${destination.id}`;
+    }
+    return "default-center";
+  }, [destination, hasRoute, kost, routeViewportKey]);
+
+  useEffect(() => {
+    const isManualRecenter = recenterSignal !== lastRecenterRef.current;
+    if (cameraKey === lastCameraKeyRef.current && !isManualRecenter) {
+      return;
+    }
+
+    const isFirstMount = lastCameraKeyRef.current === null;
+    lastCameraKeyRef.current = cameraKey;
+    lastRecenterRef.current = recenterSignal;
+
+    const padding: [number, number] = compact ? [28, 28] : [56, 56];
+
+    if (kost && routePositions && routePositions.length > 1) {
+      map.fitBounds(
+        routePositions.map(({ lat, lng }): [number, number] => [lat, lng]),
+        { padding, maxZoom: 17, animate: !isFirstMount }
+      );
+    } else if (kost && destination) {
+      map.fitBounds(
+        [
+          [kost.coordinates.lat, kost.coordinates.lng],
+          [destination.lat, destination.lng],
+        ],
+        { padding, maxZoom: 16, animate: !isFirstMount }
+      );
+    } else if (kost) {
+      map.setView(
+        [kost.coordinates.lat, kost.coordinates.lng],
+        compact ? 16 : Math.max(map.getZoom(), 16),
+        { animate: !isFirstMount }
+      );
+    } else if (destination) {
+      map.setView([destination.lat, destination.lng], 16, {
+        animate: !isFirstMount,
+      });
+    } else {
+      map.setView([UNNES_MAP_CENTER.lat, UNNES_MAP_CENTER.lng], 15, {
+        animate: !isFirstMount,
+      });
+    }
+  }, [cameraKey, compact, destination, kost, map, recenterSignal, routePositions]);
+
+  useEffect(() => {
+    onZoomChange(map.getZoom());
+  }, [map, onZoomChange]);
+
+  return null;
+}
+
+const ClusterMarker = memo(function ClusterMarker({
+  cluster,
+  zoom,
+}: {
+  cluster: KostCluster;
+  zoom: number;
+}) {
+  const map = useMapEvents({});
+  const icon = useMemo(
+    () =>
+      divIcon({
+        className: "cluster-marker-wrapper",
+        html: `<span class="cluster-marker">${cluster.kosts.length} kost · Rp ${Math.round(cluster.minRent / 1000)}rb+</span>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      }),
+    [cluster.kosts.length, cluster.minRent]
+  );
+
+  return (
+    <Marker
+      position={[cluster.lat, cluster.lng]}
+      icon={icon}
+      pane="kost-markers"
+      zIndexOffset={200}
+      eventHandlers={{
+        click: () => {
+          map.setView([cluster.lat, cluster.lng], Math.min(zoom + 2, 17), {
+            animate: true,
+          });
+        },
+      }}
+      title={`${cluster.kosts.length} kost di area ini`}
+    />
+  );
+});
+
+const PriceMarker = memo(function PriceMarker({
+  kost,
+  isSelected,
+  isHighlighted,
+  autoOpenPopup,
+  onSelect,
+}: {
+  kost: KostListing;
+  isSelected: boolean;
+  isHighlighted: boolean;
+  autoOpenPopup: boolean;
+  onSelect?: (id: string) => void;
+}) {
+  const markerRef = useRef<LeafletMarker | null>(null);
+  const wasSelectedRef = useRef(false);
+  const isVerified = kost.verificationTier === "VERIFIED";
+  const monthlyRent = kost.pricing.monthlyRent;
+  const active = isSelected || isHighlighted;
+
+  const icon = useMemo(
+    () =>
+      divIcon({
+        className: "price-marker-wrapper",
+        html: `<span class="price-marker${isVerified ? " price-marker-verified" : ""}">${isVerified ? "✓ " : ""}Rp ${Math.round(monthlyRent / 1000)}rb</span>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      }),
+    [isVerified, monthlyRent]
+  );
+
+  useEffect(() => {
+    markerRef.current
+      ?.getElement()
+      ?.querySelector(".price-marker")
+      ?.classList.toggle("price-marker-active", active);
+  }, [active, icon]);
+
+  useEffect(() => {
+    if (isSelected && !wasSelectedRef.current && autoOpenPopup) {
+      markerRef.current?.openPopup();
+    } else if (!isSelected && wasSelectedRef.current) {
+      markerRef.current?.closePopup();
+    }
+    wasSelectedRef.current = isSelected;
+  }, [autoOpenPopup, isSelected]);
+
+  return (
+    <Marker
+      ref={markerRef}
+      position={[kost.coordinates.lat, kost.coordinates.lng]}
+      icon={icon}
+      pane="kost-markers"
+      zIndexOffset={isSelected ? 1_000 : isHighlighted ? 800 : 0}
+      eventHandlers={{ click: () => onSelect?.(kost.id) }}
+      title={`${kost.name} · ${formatRupiah(monthlyRent)}`}
+    >
+      <Popup>
+        <div className="w-56">
+          {kost.photos[0] && (
+            <Image
+              src={kost.photos[0].url}
+              alt={kost.name}
+              width={224}
+              height={112}
+              unoptimized
+              className="mb-2.5 h-28 w-full rounded-xl object-cover"
+            />
+          )}
+          <div className="mb-1 flex items-center gap-1.5">
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                isVerified
+                  ? "bg-[#ECFDF5] text-[#047857]"
+                  : "bg-slate-100 text-[#475569]"
+              }`}
+            >
+              {isVerified ? "KlikKost Verified" : "Listing Reguler"}
+            </span>
+            <span className="text-[10px] font-medium text-[#64748B]">
+              {kost.genderType}
+            </span>
+          </div>
+          <p className="font-heading text-sm font-bold text-[#0F172A]">
+            {kost.name}
+          </p>
+          <p className="mt-0.5 text-xs tabular-nums text-[#64748B]">
+            {kost.distanceMeters} m dari UNNES · {kost.area}
+          </p>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className="font-heading text-sm font-bold tabular-nums text-[#0F172A]">
+              {formatRupiah(monthlyRent)}/bln
+            </span>
+            <a
+              href={`/kost/${kost.slug}`}
+              className="inline-flex min-h-9 items-center rounded-xl bg-[#047857] px-3 text-xs font-semibold text-white"
+            >
+              Detail
+            </a>
+          </div>
+        </div>
+      </Popup>
+    </Marker>
+  );
+});
+
+function getPoiIcon(category: PoiCategory) {
+  const cachedIcon = poiIconCache.get(category);
+  if (cachedIcon) return cachedIcon;
+
+  const config = POI_CATEGORY_CONFIG.find(
+    (item) => item.category === category
+  );
+  if (!config) return undefined;
+
+  const svg = renderToStaticMarkup(
+    createElement(config.icon, { size: 16, strokeWidth: 2 })
+  );
+  const icon = divIcon({
+    className: "poi-marker-wrapper",
+    html: `<span class="poi-marker-icon" style="--poi-color:${config.color}">${svg}</span>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+  });
+  poiIconCache.set(category, icon);
+  return icon;
+}
+
+const PoiMarker = memo(function PoiMarker({ poi }: { poi: MapPoi }) {
+  const category = POI_CATEGORY_CONFIG.find(
+    (item) => item.category === poi.category
+  );
+  const icon = getPoiIcon(poi.category);
+
+  if (!category || !icon) return null;
+  return (
+    <Marker
+      position={[poi.lat, poi.lng]}
+      icon={icon}
+      pane="poi-markers"
+      title={`${poi.name} · ${category.label}`}
+    >
+      <Popup>
+        <div className="min-w-36">
+          <p className="font-semibold text-[#0F172A]">{poi.name}</p>
+          <p className="mt-0.5 text-xs text-[#64748B]">{category.label}</p>
+          {poi.distanceMeters !== undefined && (
+            <p className="mt-1 text-[11px] font-semibold tabular-nums text-[#047857]">
+              ± {poi.distanceMeters} m dari kost
+            </p>
+          )}
+        </div>
+      </Popup>
+    </Marker>
+  );
+});
+
+export default function InteractiveMap({
+  kosts,
+  selectedId,
+  highlightedId,
+  onSelect,
+  routePositions,
+  isFallbackRoute = false,
+  routeViewportKey,
+  destination,
+  pois,
+  visiblePoiCategories,
+  poiRadiusMeters = NEARBY_POI_RADIUS_METERS,
+  userLocation,
+  legendPlacement = "top",
+  compact = false,
+  enableClustering = true,
+}: InteractiveMapProps) {
+  const [zoom, setZoom] = useState(15);
+  const [recenterSignal, setRecenterSignal] = useState(0);
+
+  const selected = useMemo(
+    () => kosts.find((kost) => kost.id === selectedId),
+    [kosts, selectedId]
+  );
+
+  const visiblePois = useMemo(
+    () =>
+      selected
+        ? pois.filter((poi) => visiblePoiCategories.includes(poi.category))
+        : [],
+    [pois, selected, visiblePoiCategories]
+  );
+
+  const poiCategoriesInView = useMemo(
+    () => [...new Set(visiblePois.map(({ category }) => category))],
+    [visiblePois]
+  );
+
+  const activeIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (selectedId) ids.add(selectedId);
+    if (highlightedId) ids.add(highlightedId);
+    return ids;
+  }, [highlightedId, selectedId]);
+
+  const { singles, clusters } = useMemo(
+    () =>
+      buildKostClusters(
+        kosts,
+        zoom,
+        activeIds,
+        enableClustering && !compact
+      ),
+    [activeIds, compact, enableClustering, kosts, zoom]
+  );
+
+  const handleRecenter = useCallback(() => {
+    setRecenterSignal((value) => value + 1);
+  }, []);
+
+  return (
+    <div className="relative h-full w-full">
+      <MapContainer
+        center={[UNNES_MAP_CENTER.lat, UNNES_MAP_CENTER.lng]}
+        zoom={15}
+        scrollWheelZoom={!compact}
+        className={`relative z-0 h-full min-h-56 w-full ${
+          legendPlacement === "below-filters" ? "map-with-mobile-filters" : ""
+        }`}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <MapViewport
+          kost={selected}
+          routePositions={routePositions}
+          routeViewportKey={routeViewportKey}
+          destination={destination}
+          recenterSignal={recenterSignal}
+          compact={compact}
+          onZoomChange={setZoom}
+        />
+
+        {selected && visiblePoiCategories.length > 0 && (
+          <Circle
+            center={[selected.coordinates.lat, selected.coordinates.lng]}
+            radius={poiRadiusMeters}
+            pathOptions={{
+              color: "#047857",
+              weight: 1.5,
+              dashArray: "6 6",
+              fillColor: "#10B981",
+              fillOpacity: 0.05,
+            }}
+          />
+        )}
+
+        <Pane name="landmark-markers" style={{ zIndex: 620 }}>
+          <CircleMarker
+            center={[UNNES_MAP_CENTER.lat, UNNES_MAP_CENTER.lng]}
+            radius={compact ? 8 : 10}
+            pane="landmark-markers"
+            pathOptions={{
+              color: "#0F172A",
+              fillColor: "#D97706",
+              fillOpacity: 1,
+            }}
+          >
+            <Popup>
+              <strong>Universitas Negeri Semarang (UNNES)</strong>
+            </Popup>
+          </CircleMarker>
+          {destination && (
+            <CircleMarker
+              center={[destination.lat, destination.lng]}
+              radius={7}
+              pane="landmark-markers"
+              pathOptions={{
+                color: "#047857",
+                fillColor: "#047857",
+                fillOpacity: 1,
+              }}
+            >
+              <Popup>
+                <strong>{destination.name}</strong>
+              </Popup>
+            </CircleMarker>
+          )}
+          {userLocation && (
+            <CircleMarker
+              center={[userLocation.lat, userLocation.lng]}
+              radius={8}
+              pane="landmark-markers"
+              pathOptions={{
+                color: "#1D4ED8",
+                fillColor: "#3B82F6",
+                fillOpacity: 1,
+              }}
+            >
+              <Popup>Lokasi saya</Popup>
+            </CircleMarker>
+          )}
+        </Pane>
+
+        {routePositions && routePositions.length > 1 && (
+          <Polyline
+            positions={routePositions.map(({ lat, lng }) => [lat, lng])}
+            pathOptions={
+              isFallbackRoute
+                ? {
+                    color: "#D97706",
+                    weight: 4,
+                    opacity: 0.9,
+                    dashArray: "8 8",
+                  }
+                : { color: "#047857", weight: 5, opacity: 0.9 }
+            }
+          />
+        )}
+
+        {visiblePois.length > 0 && (
+          <Pane name="poi-markers" style={{ zIndex: 550 }}>
+            {visiblePois.map((poi) => (
+              <PoiMarker key={poi.id} poi={poi} />
+            ))}
+          </Pane>
+        )}
+
+        <Pane name="kost-markers" style={{ zIndex: 600 }}>
+          {clusters.map((cluster) => (
+            <ClusterMarker key={cluster.id} cluster={cluster} zoom={zoom} />
+          ))}
+          {singles.map((kost) => (
+            <PriceMarker
+              key={`price-${kost.id}`}
+              kost={kost}
+              isSelected={kost.id === selectedId}
+              isHighlighted={kost.id === highlightedId}
+              autoOpenPopup={!compact}
+              onSelect={onSelect}
+            />
+          ))}
+        </Pane>
+      </MapContainer>
+
+      <button
+        type="button"
+        onClick={handleRecenter}
+        title="Pusatkan tampilan peta"
+        aria-label="Pusatkan tampilan peta"
+        className={`absolute right-3 z-10 inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white/95 px-3 text-xs font-semibold text-[#0F172A] shadow-md backdrop-blur-xs transition-colors hover:border-[#047857] hover:text-[#047857] ${
+          compact
+            ? "bottom-3"
+            : legendPlacement === "below-filters"
+              ? "top-29 lg:top-15"
+              : "top-15"
+        }`}
+      >
+        <Crosshair size={14} className="text-[#047857]" />
+        <span className="hidden sm:inline">Pusatkan</span>
+      </button>
+
+      {!compact && (
+        <MapLegend
+          hasRegularKosts={kosts.some(
+            (kost) => kost.verificationTier !== "VERIFIED"
+          )}
+          hasVerifiedKosts={kosts.some(
+            (kost) => kost.verificationTier === "VERIFIED"
+          )}
+          hasClusters={clusters.length > 0}
+          hasDestination={Boolean(destination)}
+          hasRoute={Boolean(routePositions && routePositions.length > 1)}
+          hasFallbackRoute={isFallbackRoute}
+          hasUserLocation={Boolean(userLocation)}
+          poiCategoriesInView={poiCategoriesInView}
+          hasPoiSelection={visiblePoiCategories.length > 0}
+          hasSelectedKost={Boolean(selected)}
+          placement={legendPlacement}
+        />
+      )}
+    </div>
+  );
+}
+</file>
+
+<file path="package.json">
+{
+  "name": "klikkost",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test:poi": "tsx --test src/app/api/poi/route.test.ts",
+    "postinstall": "prisma7 generate",
+    "db:generate": "prisma7 generate",
+    "db:validate": "prisma7 validate",
+    "db:migrate": "prisma7 migrate dev",
+    "db:seed": "prisma7 db seed",
+    "contract:emit": "prisma contract emit"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@prisma/orm-postgres": "^8.0.0-rc.25",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10",
+    "jose": "^6.2.19",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.79.0",
+    "motion": "^14.14.0",
+    "next": "16.4.6",
+    "pg": "^8.23.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-leaflet": "^5.0.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@prisma/cli-engine": "^0.10.4",
+    "@prisma/prisma7": "^7.10.1",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/leaflet": "^1.9.22",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "babel-plugin-react-compiler": "1.0.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "prisma": "^8.0.0-rc.36",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  }
+}
+</file>
+
+</files>

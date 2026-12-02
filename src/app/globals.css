@@ -104,10 +104,11 @@ a {
   background: #FFFFFF;
   color: #0F172A;
   padding: 6px 10px;
-  box-shadow: 0 2px 6px rgb(15 23 42 / 10%);
+  box-shadow: 0 2px 6px rgb(15 23 42 / 12%);
   font: 700 11px/1 "Plus Jakarta Sans", sans-serif;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  transform: translate(-50%, -50%);
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
@@ -121,7 +122,33 @@ a {
   border-color: #0F172A;
   background: #0F172A;
   color: #FFFFFF;
-  transform: translateY(-2px);
+  transform: translate(-50%, calc(-50% - 2px)) scale(1.06);
+}
+
+.cluster-marker-wrapper {
+  background: transparent;
+  border: 0;
+}
+
+.cluster-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 2px solid #047857;
+  border-radius: 9999px;
+  background: #0F172A;
+  color: #FFFFFF;
+  padding: 6px 11px;
+  box-shadow: 0 4px 10px rgb(15 23 42 / 22%);
+  font: 700 11px/1 "Plus Jakarta Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.cluster-marker:hover {
+  transform: translate(-50%, calc(-50% - 2px)) scale(1.05);
 }
 
 .poi-marker-wrapper {
@@ -142,6 +169,22 @@ a {
   box-shadow: 0 2px 6px rgb(15 23 42 / 20%);
 }
 
+.leaflet-poi-markers-pane {
+  z-index: 550 !important;
+}
+
+.leaflet-kost-markers-pane {
+  z-index: 600 !important;
+}
+
+.leaflet-landmark-markers-pane {
+  z-index: 620 !important;
+}
+
+.leaflet-popup-pane {
+  z-index: 750 !important;
+}
+
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   border-radius: 16px;
@@ -149,6 +192,12 @@ a {
 
 .leaflet-popup-content {
   margin: 12px;
+}
+
+@media (max-width: 1023px) {
+  .map-with-mobile-filters .leaflet-top .leaflet-control-zoom {
+    margin-top: 4.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -15,12 +15,15 @@ export type PoiCategory =
   | "food"
   | "convenience"
   | "copyshop"
-  | "atm";
+  | "atm"
+  | "pharmacy"
+  | "worship";
 
 export interface MapPoi extends MapCoordinate {
   id: string;
   category: PoiCategory;
   name: string;
+  distanceMeters?: number;
 }
 
 export const POI_CATEGORY_LABELS: Record<PoiCategory, string> = {
@@ -29,5 +32,7 @@ export const POI_CATEGORY_LABELS: Record<PoiCategory, string> = {
   food: "Tempat makan",
   convenience: "Minimarket",
   copyshop: "Fotokopi",
-  atm: "ATM",
+  atm: "ATM & Bank",
+  pharmacy: "Apotek",
+  worship: "Masjid/Mushola",
 };

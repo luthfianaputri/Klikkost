@@ -44,6 +44,14 @@ import { useCompareStore } from "@/store/compareStore";
 import { useContactStore } from "@/store/contactStore";
 import Badge from "@/components/ui/badge";
 import Modal from "@/components/ui/Modal";
+import MapCanvas from "@/components/map/MapCanvas";
+import { POI_CATEGORY_CONFIG } from "@/components/map/poiCategories";
+import {
+  NEARBY_POI_RADIUS_METERS,
+  useNearbyPois,
+} from "@/hooks/useNearbyPois";
+
+const ALL_POI_CATEGORIES = POI_CATEGORY_CONFIG.map(({ category }) => category);
 
 export default function KostDetailClient({
   kost,
@@ -74,6 +82,10 @@ export default function KostDetailClient({
   const { savedIds, toggleSaved } = useSavedStore();
   const { compareIds, toggleCompare } = useCompareStore();
   const addContact = useContactStore((state) => state.addContact);
+  const { nearbyPois, poiLoading, poiError, retryPois } = useNearbyPois(
+    kost ? kost.coordinates : null,
+    NEARBY_POI_RADIUS_METERS
+  );
 
   if (!kost) {
     return (
@@ -762,13 +774,53 @@ export default function KostDetailClient({
                 </div>
               </div>
 
-              <Link
-                href={`/rute/${kost.id}`}
-                className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-slate-100"
-              >
-                <MapPin size={16} className="text-[#047857]" />
-                Lihat Rute dari UNNES
-              </Link>
+              <div className="mt-4 h-56 overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+                <MapCanvas
+                  kosts={[kost]}
+                  selectedId={kost.id}
+                  pois={nearbyPois}
+                  visiblePoiCategories={ALL_POI_CATEGORIES}
+                  poiRadiusMeters={NEARBY_POI_RADIUS_METERS}
+                  compact
+                  enableClustering={false}
+                />
+              </div>
+
+              <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-[#64748B]">
+                <span>
+                  {poiLoading
+                    ? "Memuat tempat sekitar..."
+                    : poiError
+                      ? "Tempat sekitar belum tersedia."
+                      : `${nearbyPois.length} tempat sekitar dalam ${NEARBY_POI_RADIUS_METERS} m`}
+                </span>
+                {poiError && (
+                  <button
+                    type="button"
+                    onClick={retryPois}
+                    aria-label="Muat ulang tempat sekitar"
+                    className="inline-flex min-h-8 items-center font-semibold text-[#047857] hover:underline"
+                  >
+                    Coba lagi
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-4 grid gap-2">
+                <Link
+                  href={`/rute/${kost.id}`}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#065F46]"
+                >
+                  <MapPin size={16} />
+                  Lihat Rute ke UNNES
+                </Link>
+                <Link
+                  href={`/peta?kost=${kost.slug}`}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-slate-100"
+                >
+                  Buka di Peta Lengkap
+                </Link>
+              </div>
             </section>
 
           </aside>

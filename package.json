@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:poi": "tsx --test src/app/api/poi/route.test.ts",
     "postinstall": "prisma7 generate",
     "db:generate": "prisma7 generate",
     "db:validate": "prisma7 validate",

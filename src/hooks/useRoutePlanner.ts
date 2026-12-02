@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CampusLandmarkOption, MapCoordinate } from "@/types/map";
+import {
+  buildFallbackRoute,
+  distanceBetweenMeters,
+  isCoordinatePair,
+  isRecord,
+  type RoadRoute,
+  type TravelMode,
+} from "@/app/api/route/routeHelpers";
 
-export type TravelMode = "foot" | "motor";
-
-export interface RoadRoute {
-  positions: MapCoordinate[];
-  distanceMeters: number;
-  durationSeconds: number;
-}
+export type { RoadRoute, TravelMode };
 
 type RouteStatus = "idle" | "loading" | "ready" | "error";
 
@@ -23,22 +25,48 @@ interface SavedRouteResult extends RouteResult {
   key: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function isCoordinatePair(value: unknown): value is [number, number] {
+function isMapCoordinate(value: unknown): value is MapCoordinate {
   return (
-    Array.isArray(value) &&
-    value.length >= 2 &&
-    typeof value[0] === "number" &&
-    Number.isFinite(value[0]) &&
-    typeof value[1] === "number" &&
-    Number.isFinite(value[1])
+    isRecord(value) &&
+    typeof value.lat === "number" &&
+    Number.isFinite(value.lat) &&
+    typeof value.lng === "number" &&
+    Number.isFinite(value.lng)
   );
 }
 
-async function fetchRoadRoute(
+function parseProxyRoutePayload(payload: unknown): RoadRoute {
+  if (!isRecord(payload) || !isRecord(payload.route)) {
+    throw new Error("Format respons rute tidak valid.");
+  }
+
+  const rawRoute = payload.route;
+  const positions = rawRoute.positions;
+  const distanceMeters = rawRoute.distanceMeters;
+  const durationSeconds = rawRoute.durationSeconds;
+  const isFallback = rawRoute.isFallback === true;
+
+  if (
+    !Array.isArray(positions) ||
+    positions.length === 0 ||
+    !positions.every(isMapCoordinate) ||
+    typeof distanceMeters !== "number" ||
+    !Number.isFinite(distanceMeters) ||
+    typeof durationSeconds !== "number" ||
+    !Number.isFinite(durationSeconds)
+  ) {
+    throw new Error("Data geometri rute tidak lengkap.");
+  }
+
+  return {
+    positions,
+    distanceMeters,
+    durationSeconds,
+    isFallback,
+  };
+}
+
+async function fetchDirectOsrmRoute(
   baseUrl: string,
   origin: MapCoordinate,
   destination: MapCoordinate,
@@ -81,35 +109,74 @@ async function fetchRoadRoute(
     positions: points.map(([lng, lat]) => ({ lat, lng })),
     distanceMeters,
     durationSeconds,
+    isFallback: false,
   };
+}
+
+async function fetchRoadRoute(
+  origin: MapCoordinate,
+  destination: MapCoordinate,
+  mode: TravelMode,
+  signal: AbortSignal
+): Promise<RoadRoute> {
+  const proxyUrl = new URL("/api/route", window.location.origin);
+  proxyUrl.searchParams.set("origin", `${origin.lat},${origin.lng}`);
+  proxyUrl.searchParams.set("destination", `${destination.lat},${destination.lng}`);
+  proxyUrl.searchParams.set("mode", mode);
+
+  try {
+    const response = await fetch(proxyUrl, { signal, cache: "no-store" });
+    if (response.ok) {
+      return parseProxyRoutePayload(await response.json());
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+
+  const customBaseUrl =
+    mode === "foot"
+      ? process.env.NEXT_PUBLIC_ROUTING_FOOT_URL
+      : process.env.NEXT_PUBLIC_ROUTING_MOTOR_URL;
+
+  if (customBaseUrl) {
+    try {
+      return await fetchDirectOsrmRoute(customBaseUrl, origin, destination, signal);
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+  }
+
+  return buildFallbackRoute(origin, destination, mode);
 }
 
 function useRoadRoute(
   origin: MapCoordinate | null,
   destination: MapCoordinate | null,
   mode: TravelMode
-): RouteResult {
+): RouteResult & { retry: () => void } {
   const [savedResult, setSavedResult] = useState<SavedRouteResult | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
+
   const originLat = origin?.lat;
   const originLng = origin?.lng;
   const destinationLat = destination?.lat;
   const destinationLng = destination?.lng;
-  const baseUrl =
-    mode === "foot"
-      ? process.env.NEXT_PUBLIC_ROUTING_FOOT_URL
-      : process.env.NEXT_PUBLIC_ROUTING_MOTOR_URL;
+
   const requestKey =
     originLat !== undefined &&
     originLng !== undefined &&
     destinationLat !== undefined &&
     destinationLng !== undefined
-      ? `${mode}:${originLat},${originLng};${destinationLat},${destinationLng}`
+      ? `${mode}:${originLat.toFixed(5)},${originLng.toFixed(5)};${destinationLat.toFixed(5)},${destinationLng.toFixed(5)}#${retryToken}`
       : null;
+
+  const retry = useCallback(() => {
+    setRetryToken((token) => token + 1);
+  }, []);
 
   useEffect(() => {
     if (
       !requestKey ||
-      !baseUrl ||
       originLat === undefined ||
       originLng === undefined ||
       destinationLat === undefined ||
@@ -119,12 +186,10 @@ function useRoadRoute(
     }
 
     const controller = new AbortController();
-    void fetchRoadRoute(
-      baseUrl,
-      { lat: originLat, lng: originLng },
-      { lat: destinationLat, lng: destinationLng },
-      controller.signal
-    )
+    const originPoint = { lat: originLat, lng: originLng };
+    const destinationPoint = { lat: destinationLat, lng: destinationLng };
+
+    void fetchRoadRoute(originPoint, destinationPoint, mode, controller.signal)
       .then((route) => {
         if (!controller.signal.aborted) {
           setSavedResult({ key: requestKey, route, status: "ready", error: "" });
@@ -134,56 +199,26 @@ function useRoadRoute(
         if (!controller.signal.aborted) {
           setSavedResult({
             key: requestKey,
-            route: null,
-            status: "error",
+            route: buildFallbackRoute(originPoint, destinationPoint, mode),
+            status: "ready",
             error:
               error instanceof Error
-                ? `${error.message} Gunakan Google Maps sebagai alternatif.`
-                : "Rute gagal dimuat. Gunakan Google Maps sebagai alternatif.",
+                ? error.message
+                : "Layanan rute tidak dapat dijangkau.",
           });
         }
       });
 
     return () => controller.abort();
-  }, [
-    baseUrl,
-    destinationLat,
-    destinationLng,
-    originLat,
-    originLng,
-    requestKey,
-  ]);
+  }, [destinationLat, destinationLng, mode, originLat, originLng, requestKey]);
 
   if (!origin || !destination) {
-    return { route: null, status: "idle", error: "" };
-  }
-  if (!baseUrl) {
-    return {
-      route: null,
-      status: "error",
-      error: `Layanan rute ${mode === "foot" ? "jalan kaki" : "motor"} belum dikonfigurasi.`,
-    };
+    return { route: null, status: "idle", error: "", retry };
   }
   if (!savedResult || savedResult.key !== requestKey) {
-    return { route: null, status: "loading", error: "" };
+    return { route: null, status: "loading", error: "", retry };
   }
-  return savedResult;
-}
-
-function distanceBetweenMeters(a: MapCoordinate, b: MapCoordinate) {
-  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
-  const latitudeDelta = toRadians(b.lat - a.lat);
-  const longitudeDelta = toRadians(b.lng - a.lng);
-  const haversine =
-    Math.sin(latitudeDelta / 2) ** 2 +
-    Math.cos(toRadians(a.lat)) *
-      Math.cos(toRadians(b.lat)) *
-      Math.sin(longitudeDelta / 2) ** 2;
-  return (
-    6_371_000 *
-    2 *
-    Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine))
-  );
+  return { ...savedResult, retry };
 }
 
 interface UserLocationState {
@@ -193,21 +228,31 @@ interface UserLocationState {
 }
 
 function useUserLocation(enabled: boolean) {
+  const [retryToken, setRetryToken] = useState(0);
   const [locationState, setLocationState] = useState<UserLocationState>({
     enabled: false,
     position: null,
     error: "",
   });
 
-  useEffect(() => {
-    if (!enabled || !navigator.geolocation) return;
+  const retryLocation = useCallback(() => {
+    setLocationState((current) => ({ ...current, error: "" }));
+    setRetryToken((token) => token + 1);
+  }, []);
 
+  useEffect(() => {
+    if (!enabled || typeof navigator === "undefined" || !navigator.geolocation) {
+      return;
+    }
+
+    let active = true;
     let watchId: number | null = null;
     let previousAccepted: { position: MapCoordinate; timestamp: number } | null =
       null;
 
     watchId = navigator.geolocation.watchPosition(
       (result) => {
+        if (!active) return;
         const nextPosition = {
           lat: result.coords.latitude,
           lng: result.coords.longitude,
@@ -229,6 +274,7 @@ function useUserLocation(enabled: boolean) {
         }
       },
       (geolocationError) => {
+        if (!active) return;
         const message =
           geolocationError.code === geolocationError.PERMISSION_DENIED
             ? "Izin lokasi ditolak. Aktifkan izin lokasi atau gunakan titik kost."
@@ -246,9 +292,10 @@ function useUserLocation(enabled: boolean) {
     );
 
     return () => {
+      active = false;
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     };
-  }, [enabled]);
+  }, [enabled, retryToken]);
 
   const unsupportedError =
     enabled &&
@@ -264,6 +311,7 @@ function useUserLocation(enabled: boolean) {
       enabled && locationState.enabled
         ? locationState.error
         : unsupportedError,
+    retryLocation,
   };
 }
 
@@ -277,22 +325,30 @@ export function useRoutePlanner(
   const [destinationId, setDestinationId] = useState(defaultLandmark?.id ?? "");
   const [mode, setMode] = useState<TravelMode>("foot");
   const [originMode, setOriginMode] = useState<"kost" | "location">("kost");
+
   const effectiveDestinationId = landmarks.some(
     (landmark) => landmark.id === destinationId
   )
     ? destinationId
     : defaultLandmark?.id ?? "";
+
   const selectedLandmark = useMemo(
     () =>
       landmarks.find((landmark) => landmark.id === effectiveDestinationId) ??
       null,
     [effectiveDestinationId, landmarks]
   );
+
   const location = useUserLocation(originMode === "location");
   const origin = originMode === "location" ? location.position : kost;
-  const destination = selectedLandmark
-    ? { lat: selectedLandmark.lat, lng: selectedLandmark.lng }
-    : null;
+  const destination = useMemo(
+    () =>
+      selectedLandmark
+        ? { lat: selectedLandmark.lat, lng: selectedLandmark.lng }
+        : null,
+    [selectedLandmark]
+  );
+
   const routing = useRoadRoute(origin, destination, mode);
   const fallbackOrigin = origin ?? kost;
   let googleMapsUrl = "";
@@ -319,9 +375,11 @@ export function useRoutePlanner(
     origin,
     userLocation: location.position,
     locationError: location.error,
+    retryLocation: location.retryLocation,
     route: routing.route,
     routeStatus: routing.status,
     routeError: routing.error,
+    retryRoute: routing.retry,
     googleMapsUrl,
   };
 }

@@ -99,6 +99,9 @@ function RuteContent({
             kosts={[kost]}
             selectedId={kost.id}
             routePositions={planner.route?.positions}
+            isFallbackRoute={planner.route?.isFallback}
+            routeMode={planner.mode}
+            routeViewportKey={`${kost.id}:${planner.destinationId}:${planner.originMode}:${planner.mode}`}
             destination={planner.selectedLandmark}
             userLocation={planner.userLocation}
           />

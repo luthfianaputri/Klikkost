@@ -59,10 +59,13 @@ put private keys in these public variables. Public routing servers are intended
 for light use only; production traffic should use a service whose terms and
 capacity meet the application's needs.
 
-Nearby points of interest come from OpenStreetMap through Overpass and are
-cached for about 24 hours. Override the ordered Overpass endpoints with the
-comma-separated `OVERPASS_URLS` variable; each endpoint gets a five-second
-attempt, and timeouts, HTTP 429, and server errors trigger the next endpoint.
+Nearby points of interest use Geoapify Places API when `GEOAPIFY_API_KEY` is
+configured, with the ordered Overpass endpoints as a fallback. Without a
+Geoapify key, the app continues to use Overpass. Copy `GEOAPIFY_API_KEY` from
+`.env.example` into `.env.local`; keep the key server-only and never prefix it
+with `NEXT_PUBLIC_`. Successful POI results are cached for about 24 hours.
+Configure fallback Overpass endpoints with the comma-separated `OVERPASS_URLS`
+variable; each upstream attempt has a five-second timeout.
 Location-based routing requires the browser's geolocation permission and is
 available only over HTTPS or on `localhost`.
 
