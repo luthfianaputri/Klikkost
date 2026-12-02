@@ -68,8 +68,18 @@ export function getKostWhatsappUrl(
   kost: KostListing,
   customMessage?: string
 ): string {
-  const text = customMessage?.trim() || getDefaultKostInquiryMessage(kost);
-  return `https://wa.me/${kost.ownerWhatsapp}?text=${encodeURIComponent(text)}`;
+  return getOwnerWhatsappUrl(
+    kost.ownerWhatsapp,
+    customMessage?.trim() || getDefaultKostInquiryMessage(kost)
+  );
+}
+
+export function getOwnerWhatsappUrl(
+  ownerWhatsapp: string,
+  customMessage?: string
+): string {
+  const text = customMessage?.trim() || "Halo, saya ingin menanyakan informasi kost ini.";
+  return `https://wa.me/${ownerWhatsapp}?text=${encodeURIComponent(text)}`;
 }
 
 export function getAdminPartnershipWaUrl(paket?: "REGULER" | "VERIFIED"): string {
