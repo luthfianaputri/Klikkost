@@ -1,14 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, ExternalLink, MapPin } from "lucide-react";
+import { ArrowLeft, MapPin } from "lucide-react";
 import MapCanvas from "@/components/map/MapCanvas";
+import RoutePlannerPanel from "@/components/map/RoutePlannerPanel";
+import { useRoutePlanner } from "@/hooks/useRoutePlanner";
 import type { KostListing } from "@/types";
+import type { CampusLandmarkOption } from "@/types/map";
 import { formatRupiah } from "@/utils/formatRupiah";
 
-const campusCoordinates = "-7.0505,110.393";
-
-export default function RuteClient({ kost }: { kost: KostListing | null }) {
+export default function RuteClient({
+  kost,
+  landmarks,
+}: {
+  kost: KostListing | null;
+  landmarks: CampusLandmarkOption[];
+}) {
   if (!kost) {
     return (
       <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#F8FAFC] p-6 text-center">
@@ -27,7 +34,17 @@ export default function RuteClient({ kost }: { kost: KostListing | null }) {
     );
   }
 
-  const directionsUrl = `https://www.google.com/maps/dir/?api=1&origin=${campusCoordinates}&destination=${kost.coordinates.lat},${kost.coordinates.lng}&travelmode=walking`;
+  return <RuteContent kost={kost} landmarks={landmarks} />;
+}
+
+function RuteContent({
+  kost,
+  landmarks,
+}: {
+  kost: KostListing;
+  landmarks: CampusLandmarkOption[];
+}) {
+  const planner = useRoutePlanner(kost.coordinates, landmarks);
 
   return (
     <main className="min-h-[100dvh] bg-[#F8FAFC] px-4 py-8 text-[#475569] sm:px-6">
@@ -42,7 +59,7 @@ export default function RuteClient({ kost }: { kost: KostListing | null }) {
         <div className="mb-6 mt-4 flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:flex-row sm:items-end sm:p-6">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#047857]">
-              Rute dari Universitas Negeri Semarang
+              Rute jalan dari kost ke kampus
             </p>
             <h1 className="mt-1 font-heading text-2xl font-extrabold text-[#0F172A] sm:text-3xl">
               {kost.name}
@@ -53,42 +70,39 @@ export default function RuteClient({ kost }: { kost: KostListing | null }) {
             </p>
           </div>
           <div className="sm:text-right">
-            <p className="text-xs font-medium text-[#64748B]">
-              Jarak ke Gerbang Utama UNNES
+            <p className="text-xs font-medium text-[#64748B]">Harga sewa mulai</p>
+            <p className="mt-1 font-heading text-xl font-extrabold tabular-nums text-[#047857]">
+              {formatRupiah(kost.pricing.monthlyRent)}/bln
             </p>
-            <p className="mt-1 font-heading text-2xl font-extrabold tabular-nums text-[#047857]">
-              {kost.distanceMeters} m
+          </div>
+        </div>
+
+        <div className="mb-5 grid gap-5 lg:grid-cols-[minmax(280px,0.75fr)_minmax(0,1.25fr)]">
+          <RoutePlannerPanel
+            kostName={kost.name}
+            landmarks={landmarks}
+            planner={planner}
+          />
+          <div className="flex min-h-24 flex-col justify-center rounded-2xl border border-[#E2E8F0] bg-white p-5">
+            <p className="font-heading font-bold text-[#0F172A]">
+              Rute mengikuti jalan
+            </p>
+            <p className="mt-1 text-sm leading-6 text-[#475569]">
+              Garis dan estimasi dihitung dari layanan routing yang dikonfigurasi.
+              Jika layanan tidak tersedia, gunakan tautan alternatif Google Maps.
             </p>
           </div>
         </div>
 
         <div className="h-[55vh] min-h-[360px] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
-          <MapCanvas kosts={[kost]} selectedId={kost.id} routeToSelected />
+          <MapCanvas
+            kosts={[kost]}
+            selectedId={kost.id}
+            routePositions={planner.route?.positions}
+            destination={planner.selectedLandmark}
+            userLocation={planner.userLocation}
+          />
         </div>
-
-        <div className="mt-5 flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:flex-row sm:items-center">
-          <div>
-            <p className="font-heading font-bold text-[#0F172A]">
-              Rute perkiraan pada peta
-            </p>
-            <p className="mt-1 text-sm text-[#475569]">
-              Buka Google Maps untuk melihat petunjuk jalan kaki atau motor secara akurat.
-            </p>
-          </div>
-          <a
-            href={directionsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-[#047857] px-5 text-sm font-bold text-white transition-colors hover:bg-[#065F46]"
-          >
-            <ExternalLink size={16} />
-            Buka di Google Maps
-          </a>
-        </div>
-
-        <p className="mt-3 text-xs tabular-nums text-[#64748B]">
-          Harga sewa: {formatRupiah(kost.pricing.monthlyRent)}/bln. Garis putus-putus pada peta hanya menunjukkan jarak udara/perkiraan.
-        </p>
       </div>
     </main>
   );

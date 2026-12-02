@@ -148,9 +148,6 @@ export default function RiwayatClient({
                 <h2 className="font-heading font-bold text-[#0F172A]">
                   Hubungi Pemilik via WhatsApp
                 </h2>
-                <p className="mt-0.5 text-xs text-[#64748B]">
-                  Transaksi dan survei dikoordinasikan langsung dengan pemilik kost.
-                </p>
               </div>
             </div>
 

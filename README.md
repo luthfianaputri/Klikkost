@@ -39,6 +39,25 @@ npm run db:seed
 database target before running it. The seed command adds the sample users,
 facilities, landmarks, and kost records.
 
+## Map Routing and Nearby Places
+
+Copy the routing variable names from `.env.example` into `.env.local` and set
+`NEXT_PUBLIC_ROUTING_FOOT_URL` and `NEXT_PUBLIC_ROUTING_MOTOR_URL` to
+OSRM-compatible route endpoints ending in `/route/v1/<profile>`. The app adds
+the route coordinates and query parameters. Use a provider/profile that
+supports walking for the first endpoint and motor vehicles for the second;
+verify profile support with the provider before relying on its results. Do not
+put private keys in these public variables. Public routing servers are intended
+for light use only; production traffic should use a service whose terms and
+capacity meet the application's needs.
+
+Nearby points of interest come from OpenStreetMap through Overpass and are
+cached for about 24 hours. Override the ordered Overpass endpoints with the
+comma-separated `OVERPASS_URLS` variable; each endpoint gets a five-second
+attempt, and timeouts, HTTP 429, and server errors trigger the next endpoint.
+Location-based routing requires the browser's geolocation permission and is
+available only over HTTPS or on `localhost`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
