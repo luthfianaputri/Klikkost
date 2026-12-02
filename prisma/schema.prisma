@@ -12,6 +12,7 @@ datasource db {
 
 enum Role {
   STUDENT
+  OWNER
   ADMIN
 }
 
@@ -59,6 +60,7 @@ model User {
   reviews       Review[]
   notifications Notification[]
   inspections   Inspection[]   @relation("InspectorUser")
+  ownedKosts    Kost[]          @relation("KostOwner")
 }
 
 // ==========================================
@@ -80,6 +82,8 @@ model Kost {
   // Kontak Pemilik (Direktori WA tanpa akun pemilik)
   ownerName          String
   ownerWhatsapp      String             // Format internasional: 62812xxxxxxx
+  ownerId            String?
+  owner              User?              @relation("KostOwner", fields: [ownerId], references: [id], onDelete: SetNull)
 
   // Status Validasi & Ringkasan Cache untuk performa filter Home/Peta
   verificationStatus VerificationStatus @default(PENDING)
@@ -105,6 +109,7 @@ model Kost {
   @@index([gender, verificationStatus, minPrice])
   @@index([area])
   @@index([latitude, longitude])
+  @@index([ownerId])
 }
 
 model RoomType {

@@ -12,7 +12,6 @@ import Header from "@/components/layout/header";
 import KostCard from "@/components/kost/KostCard";
 import FilterModal from "@/components/kost/FilterModal";
 import { CompareBar } from "@/components/kost/CompareDrawer";
-import { PartnershipBanner } from "@/components/kost/PartnershipSection";
 import type { KostListing } from "@/types";
 import { useFilterStore } from "@/store/filterStore";
 import { sortKostListings } from "@/utils/kostHelpers";
@@ -382,10 +381,6 @@ export default function HomePageClient({
           )}
         </section>
 
-        {/* TRANSPARENT OWNER PARTNERSHIP BANNER */}
-        <section className="pb-6">
-          <PartnershipBanner variant="full" />
-        </section>
       </div>
 
       <FilterModal
