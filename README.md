@@ -27,6 +27,11 @@ running database commands. If your runtime connection uses a pooler, set
 `DIRECT_URL` to the direct connection string for Prisma migrations. Keep these
 values private and do not commit them.
 
+Account sessions are signed using `AUTH_SECRET`. Generate a random secret with
+`openssl rand -base64 32`, then set the resulting value as `AUTH_SECRET` in
+`.env.local` (or in the deployment environment). The secret must contain at
+least 32 bytes and must never be committed.
+
 ```bash
 npm install
 npm run db:generate
@@ -38,6 +43,9 @@ npm run db:seed
 `db:migrate` creates or updates tables in the configured database. Confirm the
 database target before running it. The seed command adds the sample users,
 facilities, landmarks, and kost records.
+The owner account and `Kost.ownerId` schema changes are in
+`prisma/migrations/20261202090000_owner_accounts`; apply them with
+`npm run db:migrate` only after confirming the configured database target.
 
 ## Learn More
 

@@ -1,9 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { MapPin, Plus } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import {
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  MapPin,
+  Plus,
+  UserPlus,
+  UserRound,
+} from "lucide-react";
 import { useSavedStore } from "@/store/savedStore";
 import { useContactStore } from "@/store/contactStore";
 import { PartnershipModal } from "@/components/kost/PartnershipSection";
@@ -15,11 +23,80 @@ const navigation = [
   { href: "/riwayat", label: "Riwayat" },
 ];
 
+type SessionUser = {
+  name: string;
+  role: "ADMIN" | "OWNER" | "STUDENT";
+} | null;
+
+const roleLabel: Record<string, string> = {
+  ADMIN: "Admin",
+  OWNER: "Pemilik Kost",
+  STUDENT: "Mahasiswa",
+};
+
+const menuItemClass =
+  "flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]";
+
 export default function Header() {
   const pathname = usePathname();
+  const router = useRouter();
   const [ownerOpen, setOwnerOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [user, setUser] = useState<SessionUser>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const savedCount = useSavedStore((state) => state.savedIds.length);
   const inquiryCount = useContactStore((state) => state.contacts.length);
+
+  // Cek siapa yang login. Kalau endpoint belum ada / gagal, anggap belum login.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadSession() {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok) throw new Error("not ok");
+        const data = await res.json();
+        if (!cancelled) setUser(data?.user ?? null);
+      } catch {
+        if (!cancelled) setUser(null);
+      }
+    }
+    loadSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  // Tutup menu saat klik di luar atau tekan Escape.
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onPointerDown(event: MouseEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  async function handleLogout() {
+    setMenuOpen(false);
+    try {
+      if (user?.role === "ADMIN") {
+        await fetch("/api/admin/auth", { method: "DELETE" });
+      } else {
+        await fetch("/api/auth/logout", { method: "POST" });
+      }
+    } finally {
+      setUser(null);
+      router.push("/");
+      router.refresh();
+    }
+  }
 
   return (
     <>
@@ -75,15 +152,117 @@ export default function Header() {
             })}
           </nav>
 
-          <button
-            type="button"
-            onClick={() => setOwnerOpen(true)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-[#ECFDF5] px-3.5 text-sm font-semibold text-[#047857] transition-colors hover:bg-emerald-100 sm:px-4"
-          >
-            <Plus size={17} strokeWidth={2.2} />
-            <span className="hidden sm:inline">Mitra Pemilik Kost</span>
-            <span className="sm:hidden">Mitra Kost</span>
-          </button>
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-label="Menu akun"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-200 bg-[#ECFDF5] text-[#047857] transition-colors hover:bg-emerald-100"
+            >
+              <UserRound size={20} strokeWidth={2.2} />
+              {user && (
+                <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#047857]" />
+              )}
+            </button>
+
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl border border-[#E2E8F0] bg-white p-2 shadow-lg"
+              >
+                {user ? (
+                  <>
+                    <div className="px-3 pb-2 pt-1.5">
+                      <p className="truncate text-sm font-bold text-[#0F172A]">
+                        {user.name}
+                      </p>
+                      <span className="mt-1 inline-flex rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#047857]">
+                        {roleLabel[user.role] ?? user.role}
+                      </span>
+                    </div>
+                    <div className="my-1 h-px bg-[#E2E8F0]" />
+                    {user.role === "ADMIN" ? (
+                      <Link
+                        href="/admin"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className={menuItemClass}
+                      >
+                        <LayoutDashboard size={16} className="text-[#475569]" />
+                        Dashboard Admin
+                      </Link>
+                    ) : (
+                      <Link
+                        href="/akun"
+                        role="menuitem"
+                        onClick={() => setMenuOpen(false)}
+                        className={menuItemClass}
+                      >
+                        <UserRound size={16} className="text-[#475569]" />
+                        Akun Saya
+                      </Link>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href="/akun/masuk"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className={menuItemClass}
+                    >
+                      <LogIn size={16} className="text-[#475569]" />
+                      Masuk
+                    </Link>
+                    <Link
+                      href="/akun/daftar"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className={menuItemClass}
+                    >
+                      <UserPlus size={16} className="text-[#475569]" />
+                      Daftar
+                    </Link>
+                  </>
+                )}
+
+                {user?.role !== "ADMIN" && (
+                  <>
+                    <div className="my-1 h-px bg-[#E2E8F0]" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setOwnerOpen(true);
+                      }}
+                      className="flex min-h-11 w-full items-center gap-2.5 rounded-xl bg-[#ECFDF5] px-3 text-left text-sm font-semibold text-[#047857] transition-colors hover:bg-emerald-100"
+                    >
+                      <Plus size={16} strokeWidth={2.4} />
+                      Mitra Pemilik Kost
+                    </button>
+                  </>
+                )}
+
+                {user && (
+                  <>
+                    <div className="my-1 h-px bg-[#E2E8F0]" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      className={menuItemClass}
+                    >
+                      <LogOut size={16} className="text-[#475569]" />
+                      Keluar
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 

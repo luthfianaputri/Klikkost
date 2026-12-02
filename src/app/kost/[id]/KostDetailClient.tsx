@@ -40,7 +40,6 @@ import {
 import { useSavedStore } from "@/store/savedStore";
 import { useCompareStore } from "@/store/compareStore";
 import { useContactStore } from "@/store/contactStore";
-import { PartnershipBanner } from "@/components/kost/PartnershipSection";
 import Badge from "@/components/ui/badge";
 
 export default function KostDetailClient({
@@ -691,7 +690,6 @@ export default function KostDetailClient({
               </Link>
             </section>
 
-            <PartnershipBanner variant="compact" />
           </aside>
         </div>
       </div>

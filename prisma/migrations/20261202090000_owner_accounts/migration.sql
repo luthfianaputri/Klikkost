@@ -1,0 +1,11 @@
+ALTER TYPE "Role" ADD VALUE 'OWNER';
+
+ALTER TABLE "Kost"
+ADD COLUMN "ownerId" TEXT;
+
+CREATE INDEX "Kost_ownerId_idx" ON "Kost"("ownerId");
+
+ALTER TABLE "Kost"
+ADD CONSTRAINT "Kost_ownerId_fkey"
+FOREIGN KEY ("ownerId") REFERENCES "User"("id")
+ON DELETE SET NULL ON UPDATE CASCADE;
