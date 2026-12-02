@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, ClipboardList, ExternalLink, LogOut, ShieldCheck } from "lucide-react";
+import { ClipboardList, ExternalLink, ShieldCheck } from "lucide-react";
 import type { ContactStatus, KostListing } from "@/types";
 import { useContactStore } from "@/store/contactStore";
 import { useContactsHydrated } from "@/store/usePersistedHydration";
@@ -25,40 +24,14 @@ export default function AdminClient({
 }: {
   kostData: KostListing[];
 }) {
-  const router = useRouter();
   const contacts = useContactStore((state) => state.contacts);
   const updateContact = useContactStore((state) => state.updateContact);
   const hydrated = useContactsHydrated();
 
-  async function handleLogout() {
-    try {
-      await fetch("/api/admin/auth", { method: "DELETE" });
-    } finally {
-      router.push("/admin/login");
-      router.refresh();
-    }
-  }
-
   return (
-    <main className="min-h-[100dvh] bg-[#F8FAFC] px-4 py-8 text-[#475569] sm:px-6">
+    <div className="text-[#475569]">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-[#475569] hover:bg-white hover:text-[#0F172A]"
-          >
-            <ArrowLeft size={17} /> Kembali ke beranda
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-slate-50"
-          >
-            <LogOut size={16} /> Keluar
-          </button>
-        </div>
-
-        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#047857]">
               Panel Admin KlikKost
@@ -202,6 +175,6 @@ export default function AdminClient({
           Data panel ini hanya disimpan secara lokal pada browser.
         </p>
       </div>
-    </main>
+    </div>
   );
 }
