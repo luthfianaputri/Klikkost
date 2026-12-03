@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Droplets,
+  Gauge,
   Heart,
   MapPin,
   MessageCircle,
@@ -84,7 +85,8 @@ export default function KostDetailClient({
   const addContact = useContactStore((state) => state.addContact);
   const { nearbyPois, poiLoading, poiError, retryPois } = useNearbyPois(
     kost ? kost.coordinates : null,
-    NEARBY_POI_RADIUS_METERS
+    NEARBY_POI_RADIUS_METERS,
+    kost?.slug
   );
 
   if (!kost) {
@@ -99,7 +101,7 @@ export default function KostDetailClient({
           </p>
           <Link
             href="/"
-            className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold text-white hover:bg-[#065F46]"
+            className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold !text-white hover:bg-[#065F46]"
           >
             Kembali ke Beranda
           </Link>
@@ -492,7 +494,7 @@ export default function KostDetailClient({
                   <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#047857]">
-                        <Wifi size={15} />
+                        <Gauge size={15} />
                         2. Uji Utilitas Nyata
                       </span>
                       <span className="rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#047857]">
@@ -791,8 +793,10 @@ export default function KostDetailClient({
                   {poiLoading
                     ? "Memuat tempat sekitar..."
                     : poiError
-                      ? "Tempat sekitar belum tersedia."
-                      : `${nearbyPois.length} tempat sekitar dalam ${NEARBY_POI_RADIUS_METERS} m`}
+                      ? nearbyPois.some((poi) => poi.isApproximate)
+                        ? "Data asli gagal dimuat; lokasi contoh ditampilkan."
+                        : "Tempat sekitar belum tersedia."
+                      : `${nearbyPois.length} tempat sekitar dalam ${NEARBY_POI_RADIUS_METERS} m${nearbyPois.some((poi) => poi.isApproximate) ? " · termasuk lokasi contoh" : ""}`}
                 </span>
                 {poiError && (
                   <button
@@ -809,7 +813,7 @@ export default function KostDetailClient({
               <div className="mt-4 grid gap-2">
                 <Link
                   href={`/rute/${kost.id}`}
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#065F46]"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#047857] px-4 text-sm font-semibold !text-white transition-colors hover:bg-[#065F46]"
                 >
                   <MapPin size={16} />
                   Lihat Rute ke UNNES

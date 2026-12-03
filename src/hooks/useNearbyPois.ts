@@ -9,6 +9,46 @@ import type { MapCoordinate, MapPoi } from "@/types/map";
 export const NEARBY_POI_RADIUS_METERS = 600;
 const MAX_NEARBY_POIS = 40;
 
+interface DemoPoiTemplate {
+  category: "laundry" | "copyshop";
+  name: string;
+  northMeters: number;
+  eastMeters: number;
+}
+
+const DEMO_POIS_BY_KOST_SLUG: Record<string, DemoPoiTemplate[]> = {
+  "kost-green-residence": [
+    {
+      category: "laundry",
+      name: "Laundry Sekaran (contoh)",
+      northMeters: 100,
+      eastMeters: 100,
+    },
+  ],
+  "kost-harmoni-sekaran": [
+    {
+      category: "copyshop",
+      name: "Fotokopi Sekaran (contoh)",
+      northMeters: 120,
+      eastMeters: -80,
+    },
+  ],
+  "kost-dahlia": [
+    {
+      category: "laundry",
+      name: "Laundry Banaran (contoh)",
+      northMeters: -120,
+      eastMeters: 90,
+    },
+    {
+      category: "copyshop",
+      name: "Fotokopi Banaran (contoh)",
+      northMeters: 80,
+      eastMeters: -180,
+    },
+  ],
+};
+
 function isMapPoi(value: unknown): value is MapPoi {
   if (typeof value !== "object" || value === null) return false;
   const poi = value as Record<string, unknown>;
@@ -31,7 +71,8 @@ interface PoiCacheEntry {
 
 export function useNearbyPois(
   center: MapCoordinate | null,
-  radiusMeters: number = NEARBY_POI_RADIUS_METERS
+  radiusMeters: number = NEARBY_POI_RADIUS_METERS,
+  kostSlug?: string | null
 ) {
   const [cache, setCache] = useState<PoiCacheEntry | null>(null);
   const [retryToken, setRetryToken] = useState(0);
@@ -106,26 +147,51 @@ export function useNearbyPois(
   const poiError = Boolean(requestKey && cache?.key === requestKey && cache.error);
 
   const nearbyPois = useMemo(() => {
-    if (
-      centerLat === undefined ||
-      centerLng === undefined ||
-      !requestKey ||
-      cache?.key !== requestKey ||
-      cache.error
-    ) {
+    if (centerLat === undefined || centerLng === undefined) {
       return [];
     }
 
     const origin = { lat: centerLat, lng: centerLng };
-    return cache.pois
-      .map((poi) => ({
-        ...poi,
-        distanceMeters: Math.round(distanceBetweenMeters(origin, poi)),
-      }))
-      .filter((poi) => poi.distanceMeters <= radiusMeters)
-      .sort((a, b) => a.distanceMeters - b.distanceMeters)
-      .slice(0, MAX_NEARBY_POIS);
-  }, [cache, centerLat, centerLng, radiusMeters, requestKey]);
+    const actualPois =
+      requestKey && cache?.key === requestKey && !cache.error
+      ? cache.pois
+          .map((poi) => ({
+            ...poi,
+            distanceMeters: Math.round(distanceBetweenMeters(origin, poi)),
+          }))
+          .filter((poi) => poi.distanceMeters <= radiusMeters)
+          .sort((a, b) => a.distanceMeters - b.distanceMeters)
+      : [];
+
+    const actualCategories = new Set(
+      actualPois.map((poi) => poi.category)
+    );
+    const latitudeRadians = (centerLat * Math.PI) / 180;
+    const demoPois = (kostSlug ? DEMO_POIS_BY_KOST_SLUG[kostSlug] ?? [] : [])
+      .filter((template) => !actualCategories.has(template.category))
+      .map((template, index) => {
+        const poi = {
+          lat: centerLat + template.northMeters / 111_320,
+          lng:
+            centerLng +
+            template.eastMeters / (111_320 * Math.cos(latitudeRadians)),
+        };
+        return {
+          id: `demo/${kostSlug}/${template.category}/${index}`,
+          ...poi,
+          category: template.category,
+          name: template.name,
+          distanceMeters: Math.round(distanceBetweenMeters(origin, poi)),
+          isApproximate: true,
+        };
+      })
+      .filter((poi) => poi.distanceMeters !== undefined && poi.distanceMeters <= radiusMeters);
+
+    return [
+      ...actualPois.slice(0, MAX_NEARBY_POIS - demoPois.length),
+      ...demoPois,
+    ];
+  }, [cache, centerLat, centerLng, kostSlug, radiusMeters, requestKey]);
 
   return {
     nearbyPois,

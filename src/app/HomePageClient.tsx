@@ -12,6 +12,7 @@ import Header from "@/components/layout/header";
 import KostCard from "@/components/kost/KostCard";
 import FilterModal from "@/components/kost/FilterModal";
 import { CompareBar } from "@/components/kost/CompareDrawer";
+import HeroCarousel from "@/components/home/HeroCarousel";
 import type { KostListing } from "@/types";
 import { useFilterStore } from "@/store/filterStore";
 import { sortKostListings } from "@/utils/kostHelpers";
@@ -132,6 +133,13 @@ export default function HomePageClient({
     () => filteredKost.filter((k) => k.verificationTier === "REGULAR"),
     [filteredKost]
   );
+  const heroSlides = useMemo(
+    () =>
+      sortKostListings(kostData, "Prioritas Verified")
+        .filter((kost) => kost.photos[0]?.url)
+        .slice(0, 3),
+    [kostData]
+  );
 
   return (
     <main className="min-h-[100dvh] bg-[#F8FAFC] pb-32 md:pb-14">
@@ -140,29 +148,32 @@ export default function HomePageClient({
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         {/* HERO */}
         <section className="pb-6 pt-8 sm:pb-8 sm:pt-10">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F172A]">
-              <span className="h-2 w-2 rounded-full bg-[#047857]" />
-              Direktori Kost Hyper-Local UNNES · Sekaran, Banaran & Patemon
-            </span>
-            <h1 className="mt-4 font-heading text-3xl font-extrabold leading-tight text-[#0F172A] sm:text-5xl">
-              Cari kost sekitar UNNES dengan info jelas & transparan
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#475569] sm:text-base">
-              Tanpa perlu unduh aplikasi atau login. Bandingkan{" "}
-              <strong className="font-semibold text-[#0F172A]">
-                Listing Reguler
-              </strong>{" "}
-              langsung dari pemilik dan kost{" "}
-              <strong className="font-semibold text-[#047857]">
-                KlikKost Verified
-              </strong>{" "}
-              yang sudah diaudit fisik 4 pilar oleh tim kami.
-            </p>
+          <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)] lg:gap-10">
+            <div className="max-w-3xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F172A]">
+                <span className="h-2 w-2 rounded-full bg-[#047857]" />
+                Direktori Kost Hyper-Local UNNES · Sekaran, Banaran & Patemon
+              </span>
+              <h1 className="mt-4 font-heading text-3xl font-extrabold leading-tight text-[#0F172A] sm:text-5xl">
+                Cari kost sekitar UNNES dengan info jelas & transparan
+              </h1>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-[#475569] sm:text-base">
+                Tanpa perlu unduh aplikasi atau login. Bandingkan{" "}
+                <strong className="font-semibold text-[#0F172A]">
+                  Listing Reguler
+                </strong>{" "}
+                langsung dari pemilik dan kost{" "}
+                <strong className="font-semibold text-[#047857]">
+                  KlikKost Verified
+                </strong>{" "}
+                yang sudah diaudit fisik 4 pilar oleh tim kami.
+              </p>
+            </div>
+            <HeroCarousel slides={heroSlides} />
           </div>
 
           {/* TRANSPARENCY TIER LEGEND */}
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:max-w-3xl">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:max-w-4xl">
             <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-[#ECFDF5]/80 p-3.5">
               <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[#047857]" />
               <div>

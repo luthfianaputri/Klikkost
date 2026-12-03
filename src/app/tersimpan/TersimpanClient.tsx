@@ -133,7 +133,7 @@ export default function TersimpanClient({
             </p>
             <Link
               href="/"
-              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold text-white transition-colors hover:bg-[#065F46]"
+              className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold !text-white transition-colors hover:bg-[#065F46]"
             >
               Jelajahi Kost
             </Link>

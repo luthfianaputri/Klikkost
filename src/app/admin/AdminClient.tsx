@@ -36,39 +36,42 @@ export default function AdminClient({
             <p className="text-xs font-bold uppercase tracking-wider text-[#047857]">
               Panel Admin KlikKost
             </p>
-            <h1 className="mt-1 font-heading text-3xl font-extrabold text-[#0F172A]">
+            <h1 className="mt-1 font-heading text-2xl font-extrabold tracking-tight text-[#0F172A] sm:text-3xl">
               Pengelolaan Pertanyaan Kost
             </h1>
-            <p className="mt-2 text-sm text-[#475569]">
+            <p className="mt-1.5 text-sm text-[#64748B]">
               Perbarui status dan catatan untuk setiap pertanyaan yang tersimpan di perangkat ini.
             </p>
           </div>
-          <div className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm">
+          <div className="flex items-center gap-3 rounded-2xl border border-emerald-950/5 bg-white px-4 py-3 text-sm shadow-2xs">
             <span className="text-[#64748B]">Total pertanyaan</span>
-            <strong className="ml-3 font-heading text-lg tabular-nums text-[#047857]">
+            <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[#ECFDF5] px-2.5 font-heading text-base font-extrabold tabular-nums text-[#047857]">
               {contacts.length}
-            </strong>
+            </span>
           </div>
         </div>
 
         {!hydrated ? (
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-10 text-center text-[#64748B]">
+          <div className="rounded-2xl border border-emerald-950/5 bg-white p-10 text-center text-sm text-[#64748B] shadow-2xs">
             Memuat data...
           </div>
         ) : contacts.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white px-6 py-16 text-center">
-            <ClipboardList size={34} className="mx-auto text-[#64748B]" />
+          <div className="rounded-2xl border border-dashed border-emerald-900/15 bg-white px-6 py-16 text-center shadow-2xs">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857]">
+              <ClipboardList size={24} />
+            </div>
             <h2 className="mt-4 font-heading text-xl font-bold text-[#0F172A]">
               Belum ada pertanyaan
             </h2>
-            <p className="mt-2 text-sm text-[#475569]">
+            <p className="mt-2 text-sm text-[#64748B]">
               Pertanyaan kost dari halaman Riwayat akan tampil di sini.
             </p>
             <Link
               href="/riwayat"
-              className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold text-white transition-colors hover:bg-[#065F46]"
+              style={{ backgroundColor: "#047857", color: "#FFFFFF" }}
+              className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold text-white shadow-2xs transition-colors hover:bg-[#065F46]"
             >
-              Lihat halaman riwayat
+              <span style={{ color: "#FFFFFF" }}>Lihat halaman riwayat</span>
             </Link>
           </div>
         ) : (
@@ -80,7 +83,7 @@ export default function AdminClient({
               return (
                 <article
                   key={contact.id}
-                  className="grid gap-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]"
+                  className="grid gap-5 rounded-2xl border border-emerald-950/5 bg-white p-5 shadow-2xs transition hover:border-emerald-200/80 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]"
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -88,7 +91,7 @@ export default function AdminClient({
                         {kost.name}
                       </h2>
                       {kost.verificationTier === "VERIFIED" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-xs font-semibold text-[#047857]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-xs font-semibold text-[#047857] ring-1 ring-emerald-200/80">
                           <ShieldCheck size={12} /> Verified
                         </span>
                       ) : (
@@ -98,7 +101,7 @@ export default function AdminClient({
                       )}
                     </div>
                     <p className="mt-1 text-sm text-[#64748B]">{kost.address}</p>
-                    <p className="mt-4 whitespace-pre-wrap rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm leading-6 text-[#0F172A]">
+                    <p className="mt-4 whitespace-pre-wrap rounded-xl border border-emerald-950/5 bg-[#F8FAFC] p-4 text-sm leading-6 text-[#0F172A]">
                       {contact.pesan}
                     </p>
                     <p className="mt-3 text-xs text-[#64748B]">
@@ -111,17 +114,19 @@ export default function AdminClient({
                       href={getKostWhatsappUrl(kost, contact.pesan)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#16A34A] hover:text-[#15803D]"
+                      style={{ backgroundColor: "#ECFDF5", color: "#047857" }}
+                      className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#ECFDF5] px-3.5 text-xs font-bold text-[#047857] transition hover:bg-emerald-100"
                     >
-                      Buka WhatsApp <ExternalLink size={15} />
+                      <span style={{ color: "#047857" }}>Buka WhatsApp</span>{" "}
+                      <ExternalLink size={14} style={{ color: "#047857" }} />
                     </a>
                   </div>
 
-                  <div className="space-y-4">
+                  <div className="space-y-4 rounded-xl border border-emerald-950/5 bg-[#F8FAFC]/70 p-4">
                     <div>
                       <label
                         htmlFor={`status-${contact.id}`}
-                        className="mb-2 block text-sm font-semibold text-[#0F172A]"
+                        className="mb-2 block text-xs font-semibold uppercase tracking-wide text-[#0F172A]"
                       >
                         Status
                       </label>
@@ -136,7 +141,7 @@ export default function AdminClient({
                             updateContact(contact.id, { status });
                           }
                         }}
-                        className="min-h-11 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none focus:border-[#047857]"
+                        className="min-h-11 w-full rounded-xl border border-slate-200/90 bg-white px-3 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#047857] focus:ring-2 focus:ring-[#047857]/15"
                       >
                         {statusOptions.map((option) => (
                           <option key={option.value} value={option.value}>
@@ -148,7 +153,7 @@ export default function AdminClient({
                     <div>
                       <label
                         htmlFor={`admin-note-${contact.id}`}
-                        className="mb-2 block text-sm font-semibold text-[#0F172A]"
+                        className="mb-2 block text-xs font-semibold uppercase tracking-wide text-[#0F172A]"
                       >
                         Catatan untuk calon penghuni
                       </label>
@@ -162,7 +167,7 @@ export default function AdminClient({
                           })
                         }
                         placeholder="Tambahkan informasi atau tindak lanjut"
-                        className="w-full resize-y rounded-xl border border-[#E2E8F0] bg-white p-3 text-sm text-[#0F172A] outline-none placeholder:text-[#64748B] focus:border-[#047857]"
+                        className="w-full resize-y rounded-xl border border-slate-200/90 bg-white p-3 text-sm text-[#0F172A] shadow-2xs outline-none transition placeholder:text-[#94A3B8] focus:border-[#047857] focus:ring-2 focus:ring-[#047857]/15"
                       />
                     </div>
                   </div>

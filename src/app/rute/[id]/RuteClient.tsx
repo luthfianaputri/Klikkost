@@ -25,7 +25,7 @@ export default function RuteClient({
           </h1>
           <Link
             href="/"
-            className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold text-white"
+            className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#047857] px-5 text-sm font-bold !text-white"
           >
             Kembali ke Beranda
           </Link>

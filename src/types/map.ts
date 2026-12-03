@@ -24,6 +24,7 @@ export interface MapPoi extends MapCoordinate {
   category: PoiCategory;
   name: string;
   distanceMeters?: number;
+  isApproximate?: boolean;
 }
 
 export const POI_CATEGORY_LABELS: Record<PoiCategory, string> = {

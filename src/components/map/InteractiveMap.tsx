@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Crosshair } from "lucide-react";
+import { Crosshair, Heart } from "lucide-react";
 import {
   Circle,
   CircleMarker,
@@ -35,6 +35,7 @@ import type {
 } from "@/types/map";
 import { UNNES_MAP_CENTER } from "@/constants/map";
 import { NEARBY_POI_RADIUS_METERS } from "@/hooks/useNearbyPois";
+import { formatKostAddress } from "@/utils/formatKostAddress";
 import { formatRupiah } from "@/utils/formatRupiah";
 import MapLegend from "./MapLegend";
 import { POI_CATEGORY_CONFIG } from "./poiCategories";
@@ -67,6 +68,21 @@ export interface InteractiveMapProps {
   legendPlacement?: "top" | "below-filters";
   compact?: boolean;
   enableClustering?: boolean;
+}
+
+function getDetailedLocationLabel(kost: KostListing): string {
+  const formattedAddress = formatKostAddress(kost.address ?? "").trim();
+  const area = (kost.area ?? "").trim();
+
+  if (formattedAddress && area) {
+    const lowerAddress = formattedAddress.toLowerCase();
+    const lowerArea = area.toLowerCase();
+    return lowerAddress.includes(lowerArea)
+      ? formattedAddress
+      : `${formattedAddress}, ${area}`;
+  }
+
+  return formattedAddress || area || "Sekaran, Gunungpati";
 }
 
 function buildKostClusters(
@@ -227,7 +243,7 @@ const ClusterMarker = memo(function ClusterMarker({
     () =>
       divIcon({
         className: "cluster-marker-wrapper",
-        html: `<span class="cluster-marker">${cluster.kosts.length} kost · Rp ${Math.round(cluster.minRent / 1000)}rb+</span>`,
+        html: `<span class="cluster-marker" style="display:inline-flex !important;align-items:center !important;gap:6px !important;padding:6px 12px !important;border-radius:9999px !important;font-size:12px !important;font-weight:700 !important;line-height:1.1 !important;white-space:nowrap !important;background:rgba(226,232,240,0.68) !important;color:#0F172A !important;border:1px solid rgba(255,255,255,0.92) !important;backdrop-filter:blur(14px) saturate(150%) !important;-webkit-backdrop-filter:blur(14px) saturate(150%) !important;box-shadow:0 6px 18px rgba(15,23,42,0.14),inset 0 1px 0 rgba(255,255,255,0.9) !important;">${cluster.kosts.length} kost · Rp ${Math.round(cluster.minRent / 1000)}rb+</span>`,
         iconSize: [0, 0],
         iconAnchor: [0, 0],
       }),
@@ -256,12 +272,16 @@ const PriceMarker = memo(function PriceMarker({
   kost,
   isSelected,
   isHighlighted,
+  isFavorite,
+  onToggleFavorite,
   autoOpenPopup,
   onSelect,
 }: {
   kost: KostListing;
   isSelected: boolean;
   isHighlighted: boolean;
+  isFavorite: boolean;
+  onToggleFavorite: (id: string) => void;
   autoOpenPopup: boolean;
   onSelect?: (id: string) => void;
 }) {
@@ -270,16 +290,23 @@ const PriceMarker = memo(function PriceMarker({
   const isVerified = kost.verificationTier === "VERIFIED";
   const monthlyRent = kost.pricing.monthlyRent;
   const active = isSelected || isHighlighted;
+  const detailedLocation = getDetailedLocationLabel(kost);
 
   const icon = useMemo(
     () =>
       divIcon({
         className: "price-marker-wrapper",
-        html: `<span class="price-marker${isVerified ? " price-marker-verified" : ""}">${isVerified ? "✓ " : ""}Rp ${Math.round(monthlyRent / 1000)}rb</span>`,
+        html: `<span class="price-marker${isVerified ? " price-marker-verified" : ""}${active ? " price-marker-active" : ""}" style="display:inline-flex !important;align-items:center !important;gap:4px !important;padding:5px 11px !important;border-radius:9999px !important;font-size:12px !important;font-weight:700 !important;line-height:1.1 !important;white-space:nowrap !important;backdrop-filter:blur(14px) saturate(150%) !important;-webkit-backdrop-filter:blur(14px) saturate(150%) !important;transition:all 150ms ease !important;${
+          active
+            ? "background:rgba(4,120,87,0.84) !important;color:#ffffff !important;border:1px solid rgba(255,255,255,0.88) !important;box-shadow:0 8px 20px rgba(4,120,87,0.28),inset 0 1px 0 rgba(255,255,255,0.8) !important;transform:scale(1.06) !important;"
+            : isVerified
+              ? "background:rgba(209,250,229,0.65) !important;color:#047857 !important;border:1px solid rgba(255,255,255,0.92) !important;box-shadow:0 4px 14px rgba(15,23,42,0.12),inset 0 1px 0 rgba(255,255,255,0.92) !important;"
+              : "background:rgba(226,232,240,0.65) !important;color:#0F172A !important;border:1px solid rgba(255,255,255,0.92) !important;box-shadow:0 4px 14px rgba(15,23,42,0.12),inset 0 1px 0 rgba(255,255,255,0.92) !important;"
+        }">${isVerified ? "✓ " : ""}Rp ${Math.round(monthlyRent / 1000)}rb</span>`,
         iconSize: [0, 0],
         iconAnchor: [0, 0],
       }),
-    [isVerified, monthlyRent]
+    [active, isVerified, monthlyRent]
   );
 
   useEffect(() => {
@@ -308,48 +335,116 @@ const PriceMarker = memo(function PriceMarker({
       eventHandlers={{ click: () => onSelect?.(kost.id) }}
       title={`${kost.name} · ${formatRupiah(monthlyRent)}`}
     >
-      <Popup pane="popupPane">
-        <div className="w-56">
-          {kost.photos[0] && (
-            <Image
-              src={kost.photos[0].url}
-              alt={kost.name}
-              width={224}
-              height={112}
-              unoptimized
-              className="mb-2.5 h-28 w-full rounded-xl object-cover"
-            />
+      <Popup
+        pane="popupPane"
+        closeButton={false}
+        className="klikkost-glass-popup"
+      >
+        <div className="flex w-[22rem] items-stretch gap-3 rounded-[26px] border border-slate-300/85 bg-slate-100/80 p-2 shadow-xl ring-1 ring-inset ring-white/90 backdrop-blur-xl">
+          {kost.photos?.[0]?.url && (
+            <div className="relative h-32 w-28 shrink-0 overflow-hidden rounded-[20px] bg-slate-200/80 ring-1 ring-inset ring-white/75">
+              <Image
+                src={kost.photos[0].url}
+                alt={kost.name ?? "Kost"}
+                width={128}
+                height={140}
+                unoptimized
+                className="h-full w-full object-cover"
+              />
+            </div>
           )}
-          <div className="mb-1 flex items-center gap-1.5">
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                isVerified
-                  ? "bg-[#ECFDF5] text-[#047857]"
-                  : "bg-slate-100 text-[#475569]"
-              }`}
-            >
-              {isVerified ? "KlikKost Verified" : "Listing Reguler"}
-            </span>
-            <span className="text-[10px] font-medium text-[#64748B]">
-              {kost.genderType}
-            </span>
-          </div>
-          <p className="font-heading text-sm font-bold text-[#0F172A]">
-            {kost.name}
-          </p>
-          <p className="mt-0.5 text-xs tabular-nums text-[#64748B]">
-            {kost.distanceMeters} m dari UNNES · {kost.area}
-          </p>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="font-heading text-sm font-bold tabular-nums text-[#0F172A]">
-              {formatRupiah(monthlyRent)}/bln
-            </span>
-            <a
-              href={`/kost/${kost.slug}`}
-              className="inline-flex min-h-9 items-center rounded-xl bg-[#047857] px-3 text-xs font-semibold text-white"
-            >
-              Detail
-            </a>
+
+          <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5 pr-1">
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur-md ${
+                  isVerified
+                    ? "border-[#047857]/35 bg-[#ECFDF5]/90 text-[#047857]"
+                    : "border-slate-300/85 bg-white/80 text-[#334155]"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isVerified ? "bg-[#047857]" : "bg-[#64748B]"
+                  }`}
+                />
+                {isVerified
+                  ? `Verified · ${kost.genderType ?? "Kost"}`
+                  : `Reguler · ${kost.genderType ?? "Kost"}`}
+              </span>
+
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleFavorite(kost.id);
+                }}
+                aria-label={
+                  isFavorite
+                    ? `Hapus ${kost.name ?? "kost"} dari favorit`
+                    : `Simpan ${kost.name ?? "kost"} ke favorit`
+                }
+                aria-pressed={isFavorite}
+                title={isFavorite ? "Tersimpan di favorit" : "Simpan ke favorit"}
+                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border shadow-2xs ring-1 ring-inset backdrop-blur-md transition-all ${
+                  isFavorite
+                    ? "border-rose-300 bg-rose-50/95 text-rose-600 ring-white/80 hover:bg-rose-100"
+                    : "border-slate-300/85 bg-white/85 text-slate-500 ring-white/90 hover:border-rose-300 hover:bg-rose-50/80 hover:text-rose-500"
+                }`}
+              >
+                <Heart
+                  size={14}
+                  className={isFavorite ? "fill-rose-600 text-rose-600" : ""}
+                />
+              </button>
+            </div>
+
+            <div className="mt-1">
+              <p className="truncate font-heading text-sm font-bold leading-snug text-[#0F172A]">
+                {kost.name ?? "Kost"}
+              </p>
+
+              <p className="mt-0.5 font-heading text-base font-bold tabular-nums leading-tight text-[#0F172A]">
+                {formatRupiah(monthlyRent)}
+                <span className="ml-0.5 text-[11px] font-medium text-[#64748B]">
+                  /bln
+                </span>
+              </p>
+
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium tabular-nums text-[#0F172A]">
+                <span className="inline-flex items-center gap-1">
+                  <span className="text-[#047857]">●</span>
+                  {kost.distanceMeters ?? 0} m
+                </span>
+                <span className="text-slate-300">|</span>
+                <span className="truncate text-[#334155]">
+                  {kost.genderType ?? "Campur"}
+                </span>
+                {kost.rating !== undefined && (
+                  <>
+                    <span className="text-slate-300">|</span>
+                    <span className="inline-flex items-center gap-0.5 font-semibold text-[#0F172A]">
+                      ★ {kost.rating.toFixed(1)}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-1.5 flex items-center justify-between gap-2 pt-0.5">
+              <p
+                title={detailedLocation}
+                className="min-w-0 flex-1 truncate text-[11px] text-[#475569]"
+              >
+                {detailedLocation}
+              </p>
+              <a
+                href={`/kost/${kost.slug}`}
+                className="inline-flex h-7 shrink-0 items-center rounded-full border border-[#047857]/40 bg-[#047857] px-3 text-[11px] font-semibold !text-white shadow-xs transition-colors hover:bg-[#065f46]"
+              >
+                Detail
+              </a>
+            </div>
           </div>
         </div>
       </Popup>
@@ -391,12 +486,17 @@ const PoiMarker = memo(function PoiMarker({ poi }: { poi: MapPoi }) {
       position={[poi.lat, poi.lng]}
       icon={icon}
       pane="poi-markers"
-      title={`${poi.name} · ${category.label}`}
+      title={`${poi.name} · ${category.label}${poi.isApproximate ? " · lokasi contoh" : ""}`}
     >
       <Popup pane="popupPane">
         <div className="min-w-36">
           <p className="font-semibold text-[#0F172A]">{poi.name}</p>
           <p className="mt-0.5 text-xs text-[#64748B]">{category.label}</p>
+          {poi.isApproximate && (
+            <p className="mt-1 text-[11px] font-medium text-amber-700">
+              Lokasi contoh, belum diverifikasi.
+            </p>
+          )}
           {poi.distanceMeters !== undefined && (
             <p className="mt-1 text-[11px] font-semibold tabular-nums text-[#047857]">
               ± {poi.distanceMeters} m dari kost
@@ -428,6 +528,13 @@ export default function InteractiveMap({
 }: InteractiveMapProps) {
   const [zoom, setZoom] = useState(15);
   const [recenterSignal, setRecenterSignal] = useState(0);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+
+  const handleToggleFavorite = useCallback((id: string) => {
+    setFavoriteIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }, []);
 
   const selected = useMemo(
     () => kosts.find((kost) => kost.id === selectedId),
@@ -596,6 +703,8 @@ export default function InteractiveMap({
               kost={kost}
               isSelected={kost.id === selectedId}
               isHighlighted={kost.id === highlightedId}
+              isFavorite={favoriteIds.includes(kost.id)}
+              onToggleFavorite={handleToggleFavorite}
               autoOpenPopup={!compact}
               onSelect={onSelect}
             />
@@ -608,7 +717,7 @@ export default function InteractiveMap({
         onClick={handleRecenter}
         title="Pusatkan tampilan peta"
         aria-label="Pusatkan tampilan peta"
-        className={`absolute right-3 z-10 inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white/95 px-3 text-xs font-semibold text-[#0F172A] shadow-md backdrop-blur-xs transition-colors hover:border-[#047857] hover:text-[#047857] ${
+        className={`absolute right-3 z-10 inline-flex h-10 items-center gap-1.5 rounded-full border border-white/90 bg-slate-200/70 px-3.5 text-xs font-semibold text-[#0F172A] shadow-md backdrop-blur-md transition-all hover:border-[#047857]/50 hover:bg-slate-100/85 hover:text-[#047857] ${
           compact
             ? "bottom-3"
             : legendPlacement === "below-filters"

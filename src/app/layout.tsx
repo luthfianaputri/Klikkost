@@ -17,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id">
-      <body className="bg-[#F8FAFC] text-[#475569]">
+      <body className="bg-[var(--background)] text-[var(--body)]">
         <PersistHydration />
         {children}
         <BottomNav />
